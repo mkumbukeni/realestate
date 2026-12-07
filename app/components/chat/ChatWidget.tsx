@@ -1,6 +1,7 @@
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useCallback, useState, useEffect, useRef } from "react";
 import {
+  AppState,
   Animated,
   View,
   Text,
@@ -35,6 +36,7 @@ const WELCOME_MESSAGES = [
 const KEYBOARD_COMPOSER_GAP = 28;
 const MIN_INPUT_HEIGHT = 56;
 const MAX_INPUT_HEIGHT = 128;
+const CHAT_SESSION_TIMEOUT = 60 * 60 * 1000;
 
 function TypingDots({ color }: { color: string }) {
   const dots = useRef([
@@ -116,7 +118,6 @@ const getFriendlyGeminiError = (status: number) => {
 async function generateGeminiReply(
   apiKey: string,
   history: ChatMessage[],
-  question: string,
 ) {
   const models = ["gemini-3.5-flash-lite", "gemini-3.8-flash"];
   let lastStatus = 503;
@@ -138,11 +139,10 @@ async function generateGeminiReply(
               parts: [{ text: REAL_ESTATE_AFRICA_KNOWLEDGE }],
             },
             contents: [
-              ...history.slice(-8).map((message) => ({
+              ...history.slice(-10).map((message) => ({
                 role: message.role === "bot" ? "model" : "user",
                 parts: [{ text: message.text }],
               })),
-              { role: "user", parts: [{ text: question }] },
             ],
             generationConfig: {
               temperature: 0.4,
@@ -199,15 +199,64 @@ export const ChatWidget: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [showTypingIndicator, setShowTypingIndicator] = useState(false);
   const [keyboardOverlap, setKeyboardOverlap] = useState(0);
+  const [lastActivityAt, setLastActivityAt] = useState(Date.now);
 
   const scrollViewRef = useRef<ScrollView>(null);
   const rootRef = useRef<View>(null);
   const keyboardScreenY = useRef<number | null>(null);
+  const lastActivityRef = useRef(lastActivityAt);
+  const activeRequestId = useRef(0);
 
   // Application theme
   const { isDark, theme } = useTheme();
 
   const accentColor = theme.accent;
+
+  const markChatActivity = useCallback(() => {
+    const now = Date.now();
+    lastActivityRef.current = now;
+    setLastActivityAt(now);
+  }, []);
+
+  const expireChatSession = useCallback(() => {
+    const now = Date.now();
+    activeRequestId.current += 1;
+    lastActivityRef.current = now;
+    setLastActivityAt(now);
+    setMessages([
+      {
+        role: "bot",
+        text: "Your chat session expired after an hour of inactivity. Your conversation has been cleared. What can I help you with?",
+      },
+    ]);
+    setInput("");
+    setInputHeight(MIN_INPUT_HEIGHT);
+    setShowTypingIndicator(false);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    const remaining = CHAT_SESSION_TIMEOUT - (Date.now() - lastActivityAt);
+    const timeout = setTimeout(
+      expireChatSession,
+      Math.max(0, remaining),
+    );
+
+    return () => clearTimeout(timeout);
+  }, [lastActivityAt, expireChatSession]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (
+        state === "active" &&
+        Date.now() - lastActivityRef.current >= CHAT_SESSION_TIMEOUT
+      ) {
+        expireChatSession();
+      }
+    });
+
+    return () => subscription.remove();
+  }, [expireChatSession]);
 
   const measureKeyboardOverlap = (screenY: number) => {
     rootRef.current?.measureInWindow((_x, y, _width, height) => {
@@ -275,6 +324,8 @@ export const ChatWidget: React.FC = () => {
   const startNewChat = async () => {
     if (loading) return;
 
+    activeRequestId.current += 1;
+    markChatActivity();
     setMessages([]);
     setInput("");
     setShowTypingIndicator(false);
@@ -294,7 +345,9 @@ export const ChatWidget: React.FC = () => {
 
     if (!text || loading) return;
 
-    const history = messages;
+    markChatActivity();
+    const history = [...messages, { role: "user" as const, text }].slice(-10);
+    const requestId = ++activeRequestId.current;
 
     // Add user message
     setMessages((prev) => [
@@ -313,10 +366,12 @@ export const ChatWidget: React.FC = () => {
         throw new Error("The AI assistant isn't configured right now. Please contact support.");
       }
 
-      const reply = await generateGeminiReply(apiKey, history, text);
+      const reply = await generateGeminiReply(apiKey, history);
+      if (requestId !== activeRequestId.current) return;
       await typeMessage(reply);
 
     } catch (error) {
+      if (requestId !== activeRequestId.current) return;
       console.error("AI Chat Error:", error);
       setShowTypingIndicator(false);
 
@@ -521,7 +576,10 @@ export const ChatWidget: React.FC = () => {
           placeholder="Ask about Imorrcs services..."
           placeholderTextColor="#9ca3af"
           value={input}
-          onChangeText={setInput}
+          onChangeText={(value) => {
+            setInput(value);
+            markChatActivity();
+          }}
           onContentSizeChange={(event) => {
             const nextHeight = Math.min(
               MAX_INPUT_HEIGHT,
