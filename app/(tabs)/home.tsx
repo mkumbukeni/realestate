@@ -5,6 +5,7 @@ import { useRouter } from "expo-router";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
+  ActivityIndicator,
   Animated,
   Easing,
   Image,
@@ -12,7 +13,9 @@ import {
   RefreshControl,
   ScrollView,
   StatusBar,
+  Switch,
   Text,
+  TextInput,
   View,
   useColorScheme,
 } from "react-native";
@@ -27,12 +30,18 @@ import NewsletterSubscribeModal from "@/app/components/newsletter/NewsletterSubs
 import AgentCard from "@/app/components/agents/AgentCard";
 import MotivationalMessage from "@/app/components/home/MotivationalMessage";
 import AutoPropertySlider from "@/app/components/properties/AutoPropertySlider";
-import { type PropertyStatusType } from "@/app/components/properties/PropertyCard";
+import PropertyCard, {
+  type PropertyStatusType,
+} from "@/app/components/properties/PropertyCard";
 
 import { type Agent } from "@/app/types/agents/agent";
 import { type Property } from "@/app/types/properties/property";
 
 import { fetchAgents } from "@/app/services/agent/agentApi";
+import {
+  findMatchingPropertyIds,
+  interpretPropertySearch,
+} from "@/services/aiPropertySearch";
 
 import {
   fetchFeaturedProperties,
@@ -442,6 +451,109 @@ interface NearbyPropertySectionProps {
   onViewAll: () => void;
 }
 
+function normalizeSearchText(value: string) {
+  return value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+function selectAiSearchCandidates(
+  query: string,
+  properties: Property[],
+  criteria: Awaited<ReturnType<typeof interpretPropertySearch>>,
+) {
+  const candidateLimit = 80;
+  if (properties.length <= candidateLimit) return properties;
+
+  const ignoredWords = new Set([
+    "and", "are", "for", "from", "have", "in", "into", "near", "need",
+    "the", "that", "this", "with", "want", "looking", "property", "properties",
+  ]);
+  const terms = normalizeSearchText(query)
+    .split(/[^a-z0-9]+/)
+    .filter((term) => term.length > 2 && !ignoredWords.has(term));
+
+  return properties
+    .map((property, index) => {
+      const listingText = normalizeSearchText(
+        [
+          property.type,
+          property.category,
+          property.area,
+          property.district,
+          property.region,
+          property.propertyDesign,
+          property.description,
+          property.price,
+          property.priceValue,
+          property.beds,
+          property.baths,
+          ...property.attributes,
+        ].join(" "),
+      );
+      let score = terms.reduce(
+        (total, term) => total + (listingText.includes(term) ? 1 : 0),
+        0,
+      );
+
+      const listingType = normalizeSearchText(`${property.category} ${property.period}`);
+      if (criteria.listingType === "sale") score += listingType.includes("sale") ? 6 : -2;
+      if (criteria.listingType === "rent") score += listingType.includes("rent") ? 6 : -2;
+
+      const propertyLocation = normalizeSearchText(
+        `${property.area} ${property.location} ${property.district} ${property.region}`,
+      );
+      if (criteria.location) {
+        score += propertyLocation.includes(normalizeSearchText(criteria.location)) ? 6 : -1;
+      }
+
+      if (criteria.propertyType) {
+        score += normalizeSearchText(property.type).includes(
+          normalizeSearchText(criteria.propertyType),
+        )
+          ? 4
+          : -1;
+      }
+
+      if (criteria.bedrooms !== null || criteria.minimumBedrooms !== null) {
+        const bedroomMatch = criteria.bedrooms !== null
+          ? property.beds === criteria.bedrooms
+          : property.beds >= (criteria.minimumBedrooms ?? 0);
+        score += bedroomMatch ? 4 : -1;
+      }
+      if (criteria.bathrooms !== null || criteria.minimumBathrooms !== null) {
+        const bathroomMatch = criteria.bathrooms !== null
+          ? property.baths === criteria.bathrooms
+          : property.baths >= (criteria.minimumBathrooms ?? 0);
+        score += bathroomMatch ? 4 : -1;
+      }
+      if (criteria.minimumPrice !== null || criteria.maximumPrice !== null) {
+        const hasPrice = property.priceValue > 0;
+        const meetsMinimum = criteria.minimumPrice === null || property.priceValue >= criteria.minimumPrice;
+        const meetsMaximum = criteria.maximumPrice === null || property.priceValue <= criteria.maximumPrice;
+        score += hasPrice && meetsMinimum && meetsMaximum ? 4 : -1;
+      }
+      return { property, index, score };
+    })
+    .sort((left, right) => right.score - left.score || left.index - right.index)
+    .slice(0, candidateLimit)
+    .map(({ property }) => property);
+}
+
+function describePropertyCriteria(
+  criteria: Awaited<ReturnType<typeof interpretPropertySearch>>,
+) {
+  const parts: string[] = [];
+  if (criteria.listingType !== "any") parts.push(`for ${criteria.listingType === "sale" ? "sale" : "rent"}`);
+  if (criteria.propertyType) parts.push(criteria.propertyType);
+  if (criteria.location) parts.push(`in ${criteria.location}`);
+  if (criteria.bedrooms !== null) parts.push(`${criteria.bedrooms} bedroom${criteria.bedrooms === 1 ? "" : "s"}`);
+  if (criteria.minimumBedrooms !== null) parts.push(`${criteria.minimumBedrooms}+ bedrooms`);
+  if (criteria.bathrooms !== null) parts.push(`${criteria.bathrooms} bathroom${criteria.bathrooms === 1 ? "" : "s"}`);
+  if (criteria.minimumBathrooms !== null) parts.push(`${criteria.minimumBathrooms}+ bathrooms`);
+  if (criteria.minimumPrice !== null) parts.push(`from MWK ${criteria.minimumPrice.toLocaleString()}`);
+  if (criteria.maximumPrice !== null) parts.push(`up to MWK ${criteria.maximumPrice.toLocaleString()}`);
+  return parts.length ? `Searching ${parts.join(" · ")}` : "Showing available properties matching your request";
+}
+
 function NearbyPropertySection({
   nearbyProperties,
   loadingNearby,
@@ -568,7 +680,7 @@ function NearbyPropertySection({
                 : "mt-1 text-center text-sm leading-5 text-gray-500"
             }
           >
-            Press "Use My Location" to discover properties close to your current
+            Press &quot;Use My Location&quot; to discover properties close to your current
             location.
           </Text>
         </View>
@@ -682,6 +794,24 @@ export default function HomeScreen() {
   );
   const [nearbyProperties, setNearbyProperties] = useState<Property[]>([]);
 
+  // AI PROPERTY SEARCH
+  const [aiSearchText, setAiSearchText] = useState("");
+  const [aiSearchEnabled, setAiSearchEnabled] = useState(false);
+  const [aiSearchLoading, setAiSearchLoading] = useState(false);
+  const [aiSearchStatus, setAiSearchStatus] = useState("");
+  const [aiSearchSummary, setAiSearchSummary] = useState("");
+  const [aiSearchResults, setAiSearchResults] = useState<Property[] | null>(null);
+  const [visibleAiResults, setVisibleAiResults] = useState(8);
+  const aiSearchRequestId = useRef(0);
+
+  const homeSearchProperties = useMemo(() => {
+    const unique = new Map<string, Property>();
+    [featuredProperties, properties, openHouseProperties, mostViewedProperties, nearbyProperties]
+      .flat()
+      .forEach((property) => unique.set(property.id, property));
+    return Array.from(unique.values());
+  }, [featuredProperties, properties, openHouseProperties, mostViewedProperties, nearbyProperties]);
+
   // LOADING STATE
   const [loadingProperties, setLoadingProperties] = useState(true);
   const [loadingFeatured, setLoadingFeatured] = useState(true);
@@ -693,6 +823,79 @@ export default function HomeScreen() {
   // AGENT STATE
   const [agents, setAgents] = useState<Agent[]>([]);
   const [loadingAgents, setLoadingAgents] = useState(true);
+
+  const handleAiPropertySearch = async () => {
+    const query = aiSearchText.trim();
+    if (!query || aiSearchLoading) return;
+
+    if (loadingProperties || loadingFeatured || loadingMostViewed) {
+      setAiSearchStatus("Loading property listings first. Please try again in a moment.");
+      return;
+    }
+
+    const requestId = ++aiSearchRequestId.current;
+    setAiSearchLoading(true);
+    setAiSearchResults(null);
+    setAiSearchSummary("");
+    setAiSearchStatus("AI is understanding your request…");
+
+    try {
+      const criteria = await interpretPropertySearch(query);
+      if (requestId !== aiSearchRequestId.current) return;
+
+      setAiSearchSummary(describePropertyCriteria(criteria));
+      const candidates = selectAiSearchCandidates(
+        query,
+        homeSearchProperties,
+        criteria,
+      );
+      setAiSearchStatus(
+        `AI is reviewing ${candidates.length} relevant listings from ${homeSearchProperties.length} loaded properties…`,
+      );
+      const matchingIds = await findMatchingPropertyIds(query, candidates);
+      if (requestId !== aiSearchRequestId.current) return;
+
+      const matchingIdSet = new Set(matchingIds);
+      const matches = candidates.filter((property) => matchingIdSet.has(property.id));
+      setAiSearchResults(matches);
+      setVisibleAiResults(8);
+      setAiSearchStatus(
+        matches.length
+          ? `Found ${matches.length} matching propert${matches.length === 1 ? "y" : "ies"} in ${candidates.length} AI-reviewed listings.`
+          : `AI reviewed ${candidates.length} relevant listings and found no matches. Try changing the location, budget, or room count.`,
+      );
+    } catch (error) {
+      if (requestId === aiSearchRequestId.current) {
+        setAiSearchStatus(
+          error instanceof Error
+            ? error.message
+            : "AI search couldn't complete. Please try again.",
+        );
+      }
+    } finally {
+      if (requestId === aiSearchRequestId.current) {
+        setAiSearchLoading(false);
+      }
+    }
+  };
+
+  const setAiPropertySearchEnabled = (enabled: boolean) => {
+    if (enabled === aiSearchEnabled) return;
+
+    if (!enabled) {
+      aiSearchRequestId.current += 1;
+      setAiSearchEnabled(false);
+      setAiSearchText("");
+      setAiSearchLoading(false);
+      setAiSearchStatus("");
+      setAiSearchSummary("");
+      setAiSearchResults(null);
+      setVisibleAiResults(8);
+      return;
+    }
+
+    setAiSearchEnabled(true);
+  };
 
   // WELCOME SCREEN
   useEffect(() => {
@@ -1122,17 +1325,158 @@ export default function HomeScreen() {
         {/* RANDOM ANIMATED MOTIVATIONAL MESSAGES */}
         <MotivationalMessage />
 
-        {/* FEATURED */}
-        <PropertySection
-          title="Featured Properties"
-          sectionProperties={featuredProperties}
-          loading={loadingFeatured}
-          parentScrollY={parentScrollY}
-          viewportHeight={viewportHeight}
-          statusType="featured"
-          onPropertyPress={handlePropertyPress}
-          onViewAll={handleViewAllProperties}
-        />
+        {/* AI PROPERTY SEARCH */}
+        {aiSearchLoading ? (
+          <View
+            accessibilityRole="summary"
+            className={
+              isDark
+                ? "mb-8 rounded-2xl border border-[#292929] bg-[#171717] p-4"
+                : "mb-8 rounded-2xl border border-gray-200 bg-white p-4"
+            }
+          >
+            <View className="flex-row items-center">
+              <ActivityIndicator size="small" color="#ef4444" />
+              <Text className={isDark ? "ml-3 flex-1 text-sm leading-5 text-gray-300" : "ml-3 flex-1 text-sm leading-5 text-gray-700"}>
+                {aiSearchStatus}
+              </Text>
+            </View>
+          </View>
+        ) : (
+        <View
+          className={
+            isDark
+              ? "mb-8 rounded-2xl border border-[#292929] bg-[#171717] p-4"
+              : "mb-8 rounded-2xl border border-gray-200 bg-white p-4"
+          }
+        >
+          <View>
+            <View className="mb-3 flex-row items-center">
+              <Ionicons name="sparkles" size={19} color="#ef4444" />
+              <Text className={isDark ? "ml-2 text-base font-bold text-white" : "ml-2 text-base font-bold text-black"}>
+                AI property search
+              </Text>
+            </View>
+            <View className="flex-row items-center justify-between">
+              <Text className={isDark ? "text-sm text-gray-300" : "text-sm text-gray-700"}>
+                {aiSearchEnabled ? "AI search is on" : "AI search is off"}
+              </Text>
+              <Switch
+                value={aiSearchEnabled}
+                onValueChange={setAiPropertySearchEnabled}
+                accessibilityLabel="AI property search"
+                trackColor={{ false: isDark ? "#4b5563" : "#d1d5db", true: "#fca5a5" }}
+                thumbColor={aiSearchEnabled ? "#ef4444" : isDark ? "#e5e7eb" : "#ffffff"}
+              />
+            </View>
+          </View>
+
+          {aiSearchEnabled && (
+            <View className="mt-4">
+              <Text className={isDark ? "mb-3 text-sm leading-5 text-gray-400" : "mb-3 text-sm leading-5 text-gray-600"}>
+                Describe sale or rent, location, bedrooms, bathrooms, and budget.
+              </Text>
+
+              {!aiSearchLoading && (
+                <View className={isDark ? "min-h-[52px] flex-row items-center rounded-xl border border-[#383838] bg-[#101010] pl-3 pr-2" : "min-h-[52px] flex-row items-center rounded-xl border border-gray-300 bg-gray-50 pl-3 pr-2"}>
+                  <Ionicons name="search-outline" size={20} color={isDark ? "#9ca3af" : "#6b7280"} />
+                  <TextInput
+                    value={aiSearchText}
+                    onChangeText={(text) => {
+                      setAiSearchText(text);
+                      setAiSearchResults(null);
+                      setAiSearchSummary("");
+                      setAiSearchStatus("");
+                    }}
+                    onSubmitEditing={() => void handleAiPropertySearch()}
+                    returnKeyType="search"
+                    placeholder="e.g. 3-bedroom house for rent in Blantyre under MWK 500,000"
+                    placeholderTextColor={isDark ? "#777" : "#9ca3af"}
+                    accessibilityLabel="Describe the property you are looking for"
+                    className={isDark ? "ml-2 min-h-[48px] flex-1 py-2 text-sm text-white" : "ml-2 min-h-[48px] flex-1 py-2 text-sm text-black"}
+                  />
+                  <Pressable
+                    onPress={() => void handleAiPropertySearch()}
+                    disabled={!aiSearchText.trim()}
+                    accessibilityRole="button"
+                    accessibilityLabel="Search properties with AI"
+                    className={`ml-2 h-10 w-10 items-center justify-center rounded-lg ${!aiSearchText.trim() ? "bg-red-900" : "bg-red-600 active:bg-red-700"}`}
+                  >
+                    <Ionicons name="arrow-forward" size={20} color="#fff" />
+                  </Pressable>
+                </View>
+              )}
+
+              {!!aiSearchStatus && (
+                <View className="mt-3 flex-row items-center">
+                  <Text className={isDark ? "text-sm text-gray-300" : "text-sm text-gray-700"}>
+                    {aiSearchStatus}
+                  </Text>
+                </View>
+              )}
+              {!!aiSearchSummary && (
+                <Text className="mt-1 text-xs text-gray-500">{aiSearchSummary}</Text>
+              )}
+
+              {!aiSearchLoading && (aiSearchText.length > 0 || aiSearchResults !== null) && (
+                <Pressable
+                  onPress={() => {
+                    setAiSearchText("");
+                    setAiSearchResults(null);
+                    setAiSearchSummary("");
+                    setAiSearchStatus("");
+                    setVisibleAiResults(8);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear property search filters"
+                  className="mt-3 flex-row items-center self-start py-1"
+                >
+                  <Ionicons name="close-circle-outline" size={17} color="#ef4444" />
+                  <Text className="ml-1 text-sm font-semibold text-red-600">
+                    Clear filters
+                  </Text>
+                </Pressable>
+              )}
+
+              {aiSearchResults !== null && aiSearchResults.length > 0 && (
+                <View className="mt-4">
+                  {aiSearchResults.slice(0, visibleAiResults).map((property) => (
+                    <PropertyCard
+                      key={property.id}
+                      property={property}
+                      isFullWidth
+                      onPress={handlePropertyPress}
+                    />
+                  ))}
+                  {visibleAiResults < aiSearchResults.length && (
+                    <Pressable
+                      onPress={() => setVisibleAiResults((count) => count + 8)}
+                      accessibilityRole="button"
+                      className="items-center rounded-xl border border-red-500 px-4 py-3 active:bg-red-50"
+                    >
+                      <Text className="font-semibold text-red-600">Show more matches</Text>
+                    </Pressable>
+                  )}
+                </View>
+              )}
+            </View>
+          )}
+        </View>
+        )}
+
+        {!(aiSearchResults && aiSearchResults.length > 0) && (
+          <>
+            {/* FEATURED */}
+            <PropertySection
+              title="Featured Properties"
+              sectionProperties={featuredProperties}
+              loading={loadingFeatured}
+              parentScrollY={parentScrollY}
+              viewportHeight={viewportHeight}
+              statusType="featured"
+              onPropertyPress={handlePropertyPress}
+              onViewAll={handleViewAllProperties}
+            />
 
         {/* NEW TO MARKET */}
         <PropertySection
@@ -1170,17 +1514,19 @@ export default function HomeScreen() {
           onViewAll={handleViewAllProperties}
         />
 
-        {/* NEARBY */}
-        <NearbyPropertySection
-          nearbyProperties={nearbyProperties}
-          loadingNearby={loadingNearby}
-          nearbyRequested={nearbyRequested}
-          parentScrollY={parentScrollY}
-          viewportHeight={viewportHeight}
-          onPropertyPress={handlePropertyPress}
-          onUseMyLocation={handleUseMyLocation}
-          onViewAll={() => router.push("/(tabs)/properties")}
-        />
+            {/* NEARBY */}
+            <NearbyPropertySection
+              nearbyProperties={nearbyProperties}
+              loadingNearby={loadingNearby}
+              nearbyRequested={nearbyRequested}
+              parentScrollY={parentScrollY}
+              viewportHeight={viewportHeight}
+              onPropertyPress={handlePropertyPress}
+              onUseMyLocation={handleUseMyLocation}
+              onViewAll={() => router.push("/(tabs)/properties")}
+            />
+          </>
+        )}
 
         {/* AGENTS */}
         <View className="mt-2">
