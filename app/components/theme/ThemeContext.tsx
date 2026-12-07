@@ -2,14 +2,10 @@ import React, {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useState,
 } from "react";
-import {
-  Appearance,
-  useColorScheme,
-} from "react-native";
+import { useColorScheme as useNativeWindColorScheme } from "nativewind";
 
 export type ThemeMode = "light" | "dark";
 
@@ -116,7 +112,10 @@ export function ThemeProvider({
    * This is only used to determine the initial theme.
    * After that, the custom theme toggle controls the theme.
    */
-  const systemColorScheme = useColorScheme();
+  const {
+    colorScheme: systemColorScheme,
+    setColorScheme: setNativeWindColorScheme,
+  } = useNativeWindColorScheme();
 
   const [mode, setModeState] = useState<ThemeMode>(
     systemColorScheme === "light"
@@ -126,44 +125,16 @@ export function ThemeProvider({
 
   /*
    * ============================================================
-   * SYNCHRONIZE CUSTOM THEME WITH REACT NATIVE APPEARANCE
-   * ============================================================
-   *
-   * Screens such as PropertyCard and HomeScreen use
-   * React Native's useColorScheme().
-   *
-   * Our custom ThemeContext has its own "mode" state.
-   *
-   * Without this synchronization:
-   *
-   *     toggleTheme()
-   *          ↓
-   *     ThemeContext changes
-   *          ↓
-   *     useColorScheme() does NOT necessarily change
-   *
-   * By setting the React Native appearance here, both systems
-   * stay synchronized.
-   */
-  useEffect(() => {
-    Appearance.setColorScheme(
-      mode === "dark"
-        ? "dark"
-        : "light",
-    );
-  }, [mode]);
-
-  /*
-   * ============================================================
    * SET THEME MODE
    * ============================================================
    */
 
   const setMode = useCallback(
     (newMode: ThemeMode) => {
+      setNativeWindColorScheme(newMode);
       setModeState(newMode);
     },
-    [],
+    [setNativeWindColorScheme],
   );
 
   /*
@@ -173,14 +144,10 @@ export function ThemeProvider({
    */
 
   const toggleTheme = useCallback(() => {
-    setModeState((currentMode) => {
-      if (currentMode === "dark") {
-        return "light";
-      }
-
-      return "dark";
-    });
-  }, []);
+    const nextMode: ThemeMode = mode === "dark" ? "light" : "dark";
+    setNativeWindColorScheme(nextMode);
+    setModeState(nextMode);
+  }, [mode, setNativeWindColorScheme]);
 
   /*
    * ============================================================
@@ -241,4 +208,8 @@ export function useTheme(): ThemeContextValue {
   }
 
   return context;
+}
+
+export function useAppColorScheme(): ThemeMode {
+  return useTheme().mode;
 }

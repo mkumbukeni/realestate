@@ -135,12 +135,6 @@ export const generateOtp = async (
 
   const trimmedEmail = email.trim();
 
-  console.log("Generating OTP:", {
-    url,
-    channel: "email",
-    email: trimmedEmail,
-  });
-
   let response: Response;
 
   try {
@@ -155,24 +149,13 @@ export const generateOtp = async (
         email: trimmedEmail,
       }),
     });
-  } catch (error) {
-    console.error(
-      "Generate OTP network error:",
-      error,
-    );
-
+  } catch {
     throw new Error(
       "Unable to connect to the server. Please check your internet connection and API URL.",
     );
   }
 
   const data = await parseResponse(response);
-
-  console.log("Generate OTP response:", {
-    status: response.status,
-    ok: response.ok,
-    data,
-  });
 
   if (!response.ok) {
     const message = getErrorMessage(
@@ -214,12 +197,6 @@ export const verifyOtp = async (
   const trimmedOtp = otp.trim();
   const numericOtp = Number(trimmedOtp);
 
-  console.log("Verifying OTP:", {
-    url,
-    handler: trimmedEmail,
-    otp: numericOtp,
-  });
-
   if (!trimmedEmail) {
     throw new Error(
       "Email address is required to verify the OTP.",
@@ -250,24 +227,13 @@ export const verifyOtp = async (
         otp: numericOtp,
       }),
     });
-  } catch (error) {
-    console.error(
-      "Verify OTP network error:",
-      error,
-    );
-
+  } catch {
     throw new Error(
       "Unable to connect to the server. Please check your internet connection and API URL.",
     );
   }
 
   const data = await parseResponse(response);
-
-  console.log("Verify OTP response:", {
-    status: response.status,
-    ok: response.ok,
-    data,
-  });
 
   if (!response.ok) {
     const message = getErrorMessage(
@@ -313,11 +279,6 @@ export const registerUser = async (
     channel: "email",
   };
 
-  console.log("Registering user:", {
-    url,
-    data: requestData,
-  });
-
   let response: Response;
 
   try {
@@ -329,24 +290,13 @@ export const registerUser = async (
       },
       body: JSON.stringify(requestData),
     });
-  } catch (error) {
-    console.error(
-      "Registration network error:",
-      error,
-    );
-
+  } catch {
     throw new Error(
       "Unable to connect to the server. Please check your internet connection and API URL.",
     );
   }
 
   const data = await parseResponse(response);
-
-  console.log("Registration response:", {
-    status: response.status,
-    ok: response.ok,
-    data,
-  });
 
   if (!response.ok) {
     const message = getErrorMessage(
@@ -394,11 +344,6 @@ export const loginUser = async (
     password: loginData.password,
   };
 
-  console.log("Logging in user:", {
-    url,
-    email: requestData.email,
-  });
-
   let response: Response;
 
   try {
@@ -410,24 +355,13 @@ export const loginUser = async (
       },
       body: JSON.stringify(requestData),
     });
-  } catch (error) {
-    console.error(
-      "Login network error:",
-      error,
-    );
-
+  } catch {
     throw new Error(
       "Unable to connect to the server. Please check your internet connection and API URL.",
     );
   }
 
   const data = await parseResponse(response);
-
-  console.log("Login response:", {
-    status: response.status,
-    ok: response.ok,
-    data,
-  });
 
   if (!response.ok) {
     const message = getErrorMessage(
@@ -509,9 +443,7 @@ export const updatePassword = async (data: {
       },
       body: JSON.stringify(requestData),
     });
-  } catch (error) {
-    console.error("Update password network error:", error);
-
+  } catch {
     throw new Error(
       "Unable to connect to the server. Please check your internet connection.",
     );

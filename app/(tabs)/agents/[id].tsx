@@ -38,17 +38,14 @@ import LoginModal from "@/app/components/auth/LoginModal";
 import RegisterModal from "@/app/components/auth/RegisterModal";
 
 import PropertyCard from "@/app/components/properties/PropertyCard";
+import type { Agent } from "@/app/types/agents/agent";
+import type { Property } from "@/app/types/properties/property";
 
 import SideMenu from "@/app/components/sidebar/SideMenu";
 
 import { useTheme } from "@/app/components/theme/ThemeContext";
 
-import {
-    fetchAgentDetails,
-    type Property,
-} from "@/app/services/properties/propertyApi";
-
-import type { Agent } from "@/app/services/agent/agentApi";
+import { fetchAgentDetails } from "@/app/services/properties/propertyApi";
 
 const getAgentDisplayType = (agentType?: string | null): string => {
   const normalizedType = agentType?.trim().toLowerCase().replace(/[\s_-]+/g, "");

@@ -1,8 +1,10 @@
 
 import React from "react";
 import { ActivityIndicator, Text, View } from "react-native";
-import type { PropertyMedia } from "@/app/types/properties/property";
-import type { PropertyMediaItem } from "@/app/types/properties/property";
+import type {
+  PropertyMedia,
+  PropertyMediaItem,
+} from "@/app/types/properties/property";
 import PropertyVideo from "@/app/components/properties/PropertyDetails/PropertyVideo";
 
 interface PropertyVideosSectionProps {

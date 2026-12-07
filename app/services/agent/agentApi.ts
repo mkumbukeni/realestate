@@ -150,6 +150,52 @@ function getAgentEmail(apiAgent: ApiAgent): string {
   return apiAgent.email || apiAgent.user?.email || "";
 }
 
+function formatSpecialization(value: unknown): string {
+  const collectLabels = (input: unknown): string[] => {
+    if (Array.isArray(input)) {
+      return input.flatMap(collectLabels);
+    }
+
+    if (typeof input === "string") {
+      const text = input.trim();
+      if (!text) return [];
+
+      try {
+        const parsed: unknown = JSON.parse(text);
+        if (typeof parsed !== "string" || parsed !== text) {
+          return collectLabels(parsed);
+        }
+      } catch {
+        // Plain text is the common API format.
+      }
+
+      return text
+        .split(/[;,|]/)
+        .map((label) => label.trim())
+        .filter(Boolean);
+    }
+
+    if (typeof input === "object" && input !== null) {
+      const record = input as Record<string, unknown>;
+      const label = record.name ?? record.label ?? record.title ?? record.value;
+      return label === undefined ? [] : collectLabels(label);
+    }
+
+    return [];
+  };
+
+  const labels = collectLabels(value);
+  const seen = new Set<string>();
+  return labels
+    .filter((label) => {
+      const key = label.toLocaleLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .join(", ");
+}
+
 /*
 |--------------------------------------------------------------------------
 | MAP API AGENT TO APP AGENT
@@ -181,7 +227,7 @@ export function mapApiAgent(apiAgent: ApiAgent): Agent {
 
     licenseStatus: apiAgent.license_status || "",
 
-    specialization: apiAgent.specialization || "",
+    specialization: formatSpecialization(apiAgent.specialization),
 
     address: apiAgent.address || "",
 

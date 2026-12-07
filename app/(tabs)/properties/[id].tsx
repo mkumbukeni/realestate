@@ -12,11 +12,11 @@ import {
   StatusBar,
   Text,
   View,
-  useColorScheme,
   type LayoutChangeEvent,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
+import { useAppColorScheme as useColorScheme } from "@/app/components/theme/ThemeContext";
 
 import { SafeAreaView } from "react-native-safe-area-context";
 

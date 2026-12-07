@@ -18,8 +18,8 @@ import {
   TextInput,
   TouchableOpacity,
   View,
-  useColorScheme,
 } from "react-native";
+import { useAppColorScheme as useColorScheme } from "@/app/components/theme/ThemeContext";
 import CountryPicker, {
   type CountryCode,
 } from "react-native-country-picker-modal";

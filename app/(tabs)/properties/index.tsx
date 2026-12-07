@@ -551,7 +551,6 @@ export default function PropertiesScreen() {
     loading,
     refreshing,
     error,
-    searchQuery,
     setSearchQuery,
     listingFilter,
     propertyTypeFilter,

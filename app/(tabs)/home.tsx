@@ -17,8 +17,8 @@ import {
   Text,
   TextInput,
   View,
-  useColorScheme,
 } from "react-native";
+import { useAppColorScheme as useColorScheme } from "@/app/components/theme/ThemeContext";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useAuth } from "@/app/components/auth/AuthContext";
@@ -41,6 +41,7 @@ import { fetchAgents } from "@/app/services/agent/agentApi";
 import {
   findMatchingPropertyIds,
   interpretPropertySearch,
+  type NumericSearchFilter,
 } from "@/services/aiPropertySearch";
 
 import {
@@ -55,7 +56,7 @@ import {
    ============================================================ */
 
 interface SkeletonBlockProps {
-  width: number | string;
+  width: number | `${number}%`;
   height: number;
   radius?: number;
   isDark: boolean;
@@ -455,6 +456,53 @@ function normalizeSearchText(value: string) {
   return value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
 
+function matchesNumericFilter(
+  actualValue: number | null,
+  filter: NumericSearchFilter,
+) {
+  if (filter.operator === "any") return true;
+  if (actualValue === null || filter.value === null) return false;
+
+  switch (filter.operator) {
+    case "eq":
+      return actualValue === filter.value;
+    case "gt":
+      return actualValue > filter.value;
+    case "gte":
+      return actualValue >= filter.value;
+    case "lt":
+      return actualValue < filter.value;
+    case "lte":
+      return actualValue <= filter.value;
+    case "between":
+      return filter.upperValue !== null &&
+        actualValue >= filter.value &&
+        actualValue <= filter.upperValue;
+  }
+}
+
+function describeNumericFilter(
+  label: string,
+  filter: NumericSearchFilter,
+  isPrice = false,
+) {
+  if (filter.operator === "any" || filter.value === null) return "";
+  const value = (amount: number) =>
+    isPrice ? `MWK ${amount.toLocaleString()}` : String(amount);
+
+  switch (filter.operator) {
+    case "eq": return `${label} = ${value(filter.value)}`;
+    case "gt": return `${label} > ${value(filter.value)}`;
+    case "gte": return `${label} ≥ ${value(filter.value)}`;
+    case "lt": return `${label} < ${value(filter.value)}`;
+    case "lte": return `${label} ≤ ${value(filter.value)}`;
+    case "between":
+      return filter.upperValue === null
+        ? ""
+        : `${label} ${value(filter.value)}–${value(filter.upperValue)}`;
+  }
+}
+
 function selectAiSearchCandidates(
   query: string,
   properties: Property[],
@@ -513,23 +561,23 @@ function selectAiSearchCandidates(
           : -1;
       }
 
-      if (criteria.bedrooms !== null || criteria.minimumBedrooms !== null) {
-        const bedroomMatch = criteria.bedrooms !== null
-          ? property.beds === criteria.bedrooms
-          : property.beds >= (criteria.minimumBedrooms ?? 0);
-        score += bedroomMatch ? 4 : -1;
+      if (criteria.bedrooms.operator !== "any") {
+        score += matchesNumericFilter(
+          property.beds > 0 ? property.beds : null,
+          criteria.bedrooms,
+        ) ? 4 : -1;
       }
-      if (criteria.bathrooms !== null || criteria.minimumBathrooms !== null) {
-        const bathroomMatch = criteria.bathrooms !== null
-          ? property.baths === criteria.bathrooms
-          : property.baths >= (criteria.minimumBathrooms ?? 0);
-        score += bathroomMatch ? 4 : -1;
+      if (criteria.bathrooms.operator !== "any") {
+        score += matchesNumericFilter(
+          property.baths > 0 ? property.baths : null,
+          criteria.bathrooms,
+        ) ? 4 : -1;
       }
-      if (criteria.minimumPrice !== null || criteria.maximumPrice !== null) {
-        const hasPrice = property.priceValue > 0;
-        const meetsMinimum = criteria.minimumPrice === null || property.priceValue >= criteria.minimumPrice;
-        const meetsMaximum = criteria.maximumPrice === null || property.priceValue <= criteria.maximumPrice;
-        score += hasPrice && meetsMinimum && meetsMaximum ? 4 : -1;
+      if (criteria.price.operator !== "any") {
+        score += matchesNumericFilter(
+          property.priceValue > 0 ? property.priceValue : null,
+          criteria.price,
+        ) ? 4 : -1;
       }
       return { property, index, score };
     })
@@ -545,12 +593,13 @@ function describePropertyCriteria(
   if (criteria.listingType !== "any") parts.push(`for ${criteria.listingType === "sale" ? "sale" : "rent"}`);
   if (criteria.propertyType) parts.push(criteria.propertyType);
   if (criteria.location) parts.push(`in ${criteria.location}`);
-  if (criteria.bedrooms !== null) parts.push(`${criteria.bedrooms} bedroom${criteria.bedrooms === 1 ? "" : "s"}`);
-  if (criteria.minimumBedrooms !== null) parts.push(`${criteria.minimumBedrooms}+ bedrooms`);
-  if (criteria.bathrooms !== null) parts.push(`${criteria.bathrooms} bathroom${criteria.bathrooms === 1 ? "" : "s"}`);
-  if (criteria.minimumBathrooms !== null) parts.push(`${criteria.minimumBathrooms}+ bathrooms`);
-  if (criteria.minimumPrice !== null) parts.push(`from MWK ${criteria.minimumPrice.toLocaleString()}`);
-  if (criteria.maximumPrice !== null) parts.push(`up to MWK ${criteria.maximumPrice.toLocaleString()}`);
+  if (criteria.additionalRequirements) parts.push(criteria.additionalRequirements);
+  const numericFilters = [
+    describeNumericFilter("Bedrooms", criteria.bedrooms),
+    describeNumericFilter("Bathrooms", criteria.bathrooms),
+    describeNumericFilter("Price", criteria.price, true),
+  ].filter(Boolean);
+  parts.push(...numericFilters);
   return parts.length ? `Searching ${parts.join(" · ")}` : "Showing available properties matching your request";
 }
 
@@ -844,9 +893,42 @@ export default function HomeScreen() {
       if (requestId !== aiSearchRequestId.current) return;
 
       setAiSearchSummary(describePropertyCriteria(criteria));
+      const numericMatches = homeSearchProperties.filter((property) =>
+        matchesNumericFilter(
+          property.priceValue > 0 ? property.priceValue : null,
+          criteria.price,
+        ) &&
+        matchesNumericFilter(
+          property.beds > 0 ? property.beds : null,
+          criteria.bedrooms,
+        ) &&
+        matchesNumericFilter(
+          property.baths > 0 ? property.baths : null,
+          criteria.bathrooms,
+        ),
+      );
+
+      const hasNonNumericCriteria = Boolean(
+        criteria.location ||
+        criteria.propertyType ||
+        criteria.additionalRequirements ||
+        criteria.listingType !== "any",
+      );
+
+      if (!hasNonNumericCriteria) {
+        setAiSearchResults(numericMatches);
+        setVisibleAiResults(8);
+        setAiSearchStatus(
+          numericMatches.length
+            ? `AI applied your numeric filters across all ${homeSearchProperties.length} loaded properties and found ${numericMatches.length} match${numericMatches.length === 1 ? "" : "es"}.`
+            : `AI checked all ${homeSearchProperties.length} loaded properties. None meet those price, bedroom, or bathroom limits.`,
+        );
+        return;
+      }
+
       const candidates = selectAiSearchCandidates(
         query,
-        homeSearchProperties,
+        numericMatches,
         criteria,
       );
       setAiSearchStatus(
@@ -856,7 +938,23 @@ export default function HomeScreen() {
       if (requestId !== aiSearchRequestId.current) return;
 
       const matchingIdSet = new Set(matchingIds);
-      const matches = candidates.filter((property) => matchingIdSet.has(property.id));
+      const matches = candidates.filter((property) => {
+        if (!matchingIdSet.has(property.id)) return false;
+        return (
+          matchesNumericFilter(
+            property.priceValue > 0 ? property.priceValue : null,
+            criteria.price,
+          ) &&
+          matchesNumericFilter(
+            property.beds > 0 ? property.beds : null,
+            criteria.bedrooms,
+          ) &&
+          matchesNumericFilter(
+            property.baths > 0 ? property.baths : null,
+            criteria.bathrooms,
+          )
+        );
+      });
       setAiSearchResults(matches);
       setVisibleAiResults(8);
       setAiSearchStatus(
@@ -1351,16 +1449,17 @@ export default function HomeScreen() {
           }
         >
           <View>
-            <View className="mb-3 flex-row items-center">
-              <Ionicons name="sparkles" size={19} color="#ef4444" />
-              <Text className={isDark ? "ml-2 text-base font-bold text-white" : "ml-2 text-base font-bold text-black"}>
-                AI property search
-              </Text>
-            </View>
             <View className="flex-row items-center justify-between">
-              <Text className={isDark ? "text-sm text-gray-300" : "text-sm text-gray-700"}>
-                {aiSearchEnabled ? "AI search is on" : "AI search is off"}
-              </Text>
+              <View className="flex-1 flex-row items-center">
+                <Ionicons name="sparkles" size={19} color="#ef4444" />
+                <Text className={isDark ? "ml-2 text-base font-bold text-white" : "ml-2 text-base font-bold text-black"}>
+                  AI property search
+                </Text>
+              </View>
+              <View className="items-center">
+                <Text className={isDark ? "mb-0.5 text-xs text-gray-300" : "mb-0.5 text-xs text-gray-700"}>
+                  {aiSearchEnabled ? "AI search is on" : "AI search is off"}
+                </Text>
               <Switch
                 value={aiSearchEnabled}
                 onValueChange={setAiPropertySearchEnabled}
@@ -1368,6 +1467,7 @@ export default function HomeScreen() {
                 trackColor={{ false: isDark ? "#4b5563" : "#d1d5db", true: "#fca5a5" }}
                 thumbColor={aiSearchEnabled ? "#ef4444" : isDark ? "#e5e7eb" : "#ffffff"}
               />
+              </View>
             </View>
           </View>
 

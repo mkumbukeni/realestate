@@ -5,8 +5,8 @@ import {
   ScrollView,
   Text,
   View,
-  useColorScheme,
 } from "react-native";
+import { useAppColorScheme as useColorScheme } from "@/app/components/theme/ThemeContext";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
@@ -178,12 +178,6 @@ export default function PaymentScreen() {
   const { isLoggedIn } = useAuth();
 
   /*
-   * Selected plan
-   */
-  const [selectedPlan, setSelectedPlan] =
-    useState<PlanType | null>(null);
-
-  /*
    * Authentication modal states
    */
   const [authRequiredVisible, setAuthRequiredVisible] =
@@ -212,8 +206,6 @@ export default function PaymentScreen() {
   // ============================================================
 
   const continueWithPlan = (plan: PlanType) => {
-    setSelectedPlan(plan);
-
     if (plan === "renting") {
       Alert.alert(
         "Renting Plan",
@@ -289,7 +281,6 @@ export default function PaymentScreen() {
      * Logged-out users must authenticate before continuing.
      */
     if (!isLoggedIn) {
-      setSelectedPlan(plan);
       setAuthRequiredVisible(true);
       return;
     }
@@ -306,7 +297,6 @@ export default function PaymentScreen() {
 
   const handleCloseAuthRequired = () => {
     setAuthRequiredVisible(false);
-    setSelectedPlan(null);
   };
 
   const handleOpenLogin = () => {
@@ -336,12 +326,6 @@ export default function PaymentScreen() {
      */
     setLoginVisible(false);
 
-    /*
-     * Clear the pending plan after successful login.
-     * The user can now choose the plan using the normal
-     * logged-in button.
-     */
-    setSelectedPlan(null);
   };
 
   // ============================================================
@@ -477,7 +461,7 @@ export default function PaymentScreen() {
                 className="text-sm font-bold"
                 style={{ color: primaryText }}
               >
-                You're signed in
+              You&apos;re signed in
               </Text>
 
               <Text
@@ -846,9 +830,7 @@ export default function PaymentScreen() {
       <RegisterModal
         visible={registerVisible}
         onClose={handleCloseRegister}
-        onRegistrationComplete={
-          handleRegistrationComplete
-        }
+        onRegister={handleRegistrationComplete}
       />
     </SafeAreaView>
   );

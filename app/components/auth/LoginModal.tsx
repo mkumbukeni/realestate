@@ -19,10 +19,8 @@ import {
   TextInput,
 
   View,
-
-  useColorScheme,
-
 } from "react-native";
+import { useAppColorScheme as useColorScheme } from "@/app/components/theme/ThemeContext";
 
 import Ionicons from "@expo/vector-icons/Ionicons";
 
@@ -169,8 +167,6 @@ export default function LoginModal({
       });
 
     } catch (error) {
-
-      console.error("Login modal error:", error);
 
       setLoginSuccessful(false);
 
@@ -725,7 +721,7 @@ export default function LoginModal({
 
                   >
 
-                    Don't have an account?
+                    Don&apos;t have an account?
 
                   </Text>
 

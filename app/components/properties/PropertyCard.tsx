@@ -6,8 +6,8 @@ import {
   Pressable,
   Text,
   View,
-  useColorScheme,
 } from "react-native";
+import { useAppColorScheme as useColorScheme } from "@/app/components/theme/ThemeContext";
 
 import type { Property } from "@/app/types/properties/property";
 

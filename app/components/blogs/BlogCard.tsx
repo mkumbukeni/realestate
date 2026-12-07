@@ -4,10 +4,10 @@ import {
   Pressable,
   Text,
   View,
-  useColorScheme,
 } from "react-native";
+import { useAppColorScheme as useColorScheme } from "@/app/components/theme/ThemeContext";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import type { Blog } from "@/app/services/blogs/blogApi";
+import type { Blog } from "@/app/types/blogs/blog";
 
 interface BlogCardProps {
   blog: Blog;

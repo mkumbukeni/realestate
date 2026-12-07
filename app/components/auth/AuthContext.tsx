@@ -211,11 +211,8 @@ export function AuthProvider({
         await SecureStore.deleteItemAsync(
           LAST_ACTIVITY_KEY,
         );
-      } catch (error) {
-        console.error(
-          "Failed to clear authentication:",
-          error,
-        );
+      } catch {
+        console.error("Failed to clear authentication data.");
       }
     }, []);
 
@@ -248,11 +245,8 @@ export function AuthProvider({
 
           lastPersistedActivityRef.current =
             timestamp;
-        } catch (error) {
-          console.error(
-            "Failed to store authentication activity:",
-            error,
-          );
+        } catch {
+          console.error("Failed to store authentication activity.");
         }
       },
       [],
@@ -434,11 +428,8 @@ export function AuthProvider({
             setToken(storedToken);
             setUser(parsedUser);
           }
-        } catch (error) {
-          console.error(
-            "Failed to restore authentication:",
-            error,
-          );
+        } catch {
+          console.error("Failed to restore authentication.");
 
           if (mounted) {
             setToken(null);
@@ -612,11 +603,6 @@ export function AuthProvider({
             password,
           })) as LoginResponseWrapper;
 
-        console.log(
-          "Processed login response:",
-          response,
-        );
-
         /**
          * Extract the actual user data.
          *
@@ -729,20 +715,6 @@ export function AuthProvider({
             "Signed in successfully.",
         };
       } catch (error) {
-        /**
-         * Login failures are expected when the
-         * credentials are incorrect.
-         *
-         * Use console.log instead of console.error
-         * so Expo does not show a red ERROR message.
-         */
-        console.log(
-          "Login failed:",
-          error instanceof Error
-            ? error.message
-            : "Unable to sign in. Please try again.",
-        );
-
         return {
           success: false,
           message:

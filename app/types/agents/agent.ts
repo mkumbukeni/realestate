@@ -75,7 +75,7 @@ export interface ApiAgent {
   coverage_area: string | CoverageArea[] | null;
   license_number: string | null;
   license_status: string | null;
-  specialization: string | null;
+  specialization: string | string[] | null;
   created_at: string;
   updated_at: string;
   total_sales: number;

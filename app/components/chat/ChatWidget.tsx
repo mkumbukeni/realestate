@@ -1,13 +1,13 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import {
+  Animated,
   View,
   Text,
   TextInput,
   TouchableOpacity,
   ScrollView,
   Keyboard,
-  ActivityIndicator,
 } from "react-native";
 
 import MorricsLogo from "../../../assets/images/imorrcs.svg";
@@ -35,6 +35,60 @@ const WELCOME_MESSAGES = [
 const KEYBOARD_COMPOSER_GAP = 28;
 const MIN_INPUT_HEIGHT = 56;
 const MAX_INPUT_HEIGHT = 128;
+
+function TypingDots({ color }: { color: string }) {
+  const dots = useRef([
+    new Animated.Value(0),
+    new Animated.Value(0),
+    new Animated.Value(0),
+  ]).current;
+
+  useEffect(() => {
+    const animations = dots.map((dot, index) =>
+      Animated.loop(
+        Animated.sequence([
+          Animated.delay(index * 140),
+          Animated.timing(dot, {
+            toValue: 1,
+            duration: 280,
+            useNativeDriver: true,
+          }),
+          Animated.timing(dot, {
+            toValue: 0,
+            duration: 280,
+            useNativeDriver: true,
+          }),
+          Animated.delay((2 - index) * 140),
+        ]),
+      ),
+    );
+
+    animations.forEach((animation) => animation.start());
+    return () => animations.forEach((animation) => animation.stop());
+  }, [dots]);
+
+  return (
+    <View
+      accessibilityRole="progressbar"
+      accessibilityLabel="AI is preparing a reply"
+      className="my-2 ml-2 flex-row items-center gap-1.5"
+    >
+      {dots.map((dot, index) => (
+        <Animated.View
+          key={index}
+          style={{
+            width: 7,
+            height: 7,
+            borderRadius: 4,
+            backgroundColor: color,
+            opacity: dot.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }),
+            transform: [{ scale: dot.interpolate({ inputRange: [0, 1], outputRange: [0.75, 1.2] }) }],
+          }}
+        />
+      ))}
+    </View>
+  );
+}
 
 interface GeminiResponse {
   candidates?: {
@@ -143,6 +197,7 @@ export const ChatWidget: React.FC = () => {
   const [input, setInput] = useState("");
   const [inputHeight, setInputHeight] = useState(MIN_INPUT_HEIGHT);
   const [loading, setLoading] = useState(false);
+  const [showTypingIndicator, setShowTypingIndicator] = useState(false);
   const [keyboardOverlap, setKeyboardOverlap] = useState(0);
 
   const scrollViewRef = useRef<ScrollView>(null);
@@ -190,6 +245,7 @@ export const ChatWidget: React.FC = () => {
 
   // Typing animation
   const typeMessage = async (text: string) => {
+    setShowTypingIndicator(false);
     setLoading(false);
 
     setMessages((prev) => [
@@ -221,6 +277,7 @@ export const ChatWidget: React.FC = () => {
 
     setMessages([]);
     setInput("");
+    setShowTypingIndicator(false);
     setLoading(true);
 
     const welcome =
@@ -246,6 +303,7 @@ export const ChatWidget: React.FC = () => {
     ]);
 
     setInput("");
+    setShowTypingIndicator(true);
     setLoading(true);
 
     try {
@@ -260,6 +318,7 @@ export const ChatWidget: React.FC = () => {
 
     } catch (error) {
       console.error("AI Chat Error:", error);
+      setShowTypingIndicator(false);
 
       setMessages((prev) => [
         ...prev,
@@ -433,18 +492,7 @@ export const ChatWidget: React.FC = () => {
         ))}
 
         {/* Typing indicator */}
-        {loading && (
-          <View className="flex-row items-center gap-2 ml-2 my-2">
-            <ActivityIndicator
-              size="small"
-              color={accentColor}
-            />
-
-            <Text className="text-xs text-gray-400">
-              Thinking...
-            </Text>
-          </View>
-        )}
+        {showTypingIndicator && <TypingDots color={accentColor} />}
       </ScrollView>
 
       {/* Input */}

@@ -4,8 +4,8 @@ import {
   Dimensions,
   Text,
   View,
-  useColorScheme,
 } from "react-native";
+import { useAppColorScheme as useColorScheme } from "@/app/components/theme/ThemeContext";
 import { VideoView, useVideoPlayer } from "expo-video";
 import type { PropertyMediaItem } from "@/app/types/properties/property";
 

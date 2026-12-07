@@ -7,6 +7,7 @@ import type { Agent } from "@/app/types/agents/agent";
 
 interface AgentCardProps {
   agent: Agent;
+  isFullWidth?: boolean;
   onPress: (agent: Agent) => void;
 }
 
@@ -16,7 +17,7 @@ const getAgentDisplayType = (agentType?: string | null): string => {
     : "Scout";
 };
 
-const AgentCard: React.FC<AgentCardProps> = ({ agent, onPress }) => {
+const AgentCard: React.FC<AgentCardProps> = ({ agent, isFullWidth = false, onPress }) => {
   const agentName = agent.name?.trim() || "Unknown Agent";
 
   const imageUri = agent.image?.trim() || null;
@@ -61,6 +62,7 @@ const AgentCard: React.FC<AgentCardProps> = ({ agent, onPress }) => {
     <TouchableOpacity
       activeOpacity={0.85}
       onPress={() => onPress(agent)}
+      style={isFullWidth ? { width: "100%" } : undefined}
       className="mb-4 overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-[#171717]"
     >
       {/* Agent image */}

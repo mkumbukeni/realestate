@@ -14,11 +14,11 @@ import {
   StatusBar,
   Text,
   View,
-  useColorScheme,
   type LayoutChangeEvent,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
+import { useAppColorScheme as useColorScheme } from "@/app/components/theme/ThemeContext";
 
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -26,10 +26,8 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 
 import { useLocalSearchParams, useRouter } from "expo-router";
 
-import {
-  getBlogById,
-  type Blog,
-} from "@/app/services/blogs/blogApi";
+import { getBlogById } from "@/app/services/blogs/blogApi";
+import type { Blog } from "@/app/types/blogs/blog";
 
 /*
 |--------------------------------------------------------------------------
@@ -481,10 +479,6 @@ export default function BlogDetailsScreen() {
   const headerBackground = isDark
     ? "#0d0d0d"
     : "#ffffff";
-
-  const headerButtonBackground = isDark
-    ? "#202020"
-    : "#f3f4f6";
 
   const borderColor = isDark
     ? "border-[#292929]"

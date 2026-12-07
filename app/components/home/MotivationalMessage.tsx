@@ -6,8 +6,8 @@ import {
   ImageBackground,
   Text,
   View,
-  useColorScheme,
 } from "react-native";
+import { useAppColorScheme as useColorScheme } from "@/app/components/theme/ThemeContext";
 import Ionicons from "@expo/vector-icons/Ionicons";
 
 /* ============================================================
