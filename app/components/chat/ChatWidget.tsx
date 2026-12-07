@@ -14,6 +14,7 @@ import {
 import MorricsLogo from "../../../assets/images/imorrcs.svg";
 import REAL_ESTATE_AFRICA_KNOWLEDGE from "@/data/realEstateAfricaKnowledge";
 import { useTheme } from "@/app/components/theme/ThemeContext";
+import { useAuth } from "@/app/components/auth/AuthContext";
 
 interface ChatMessage {
   role: "user" | "bot";
@@ -32,6 +33,22 @@ const WELCOME_MESSAGES = [
   "Hi there! Have any questions about properties, processes, or services? 😊",
   "Hello! I'm here to answer your questions and guide you through real estate topics. 🙂",
 ];
+
+function getWelcomeMessage(firstName: string) {
+  const welcome =
+    WELCOME_MESSAGES[
+      Math.floor(Math.random() * WELCOME_MESSAGES.length)
+    ];
+
+  if (!firstName) return welcome;
+
+  const message = welcome.replace(
+    /^(?:Hello|Hi there|Hi|Welcome(?: to Imorrcs)?|Hey|Greetings)[!,]?\s*/i,
+    "",
+  );
+
+  return `Hi ${firstName}! ${message}`;
+}
 
 const KEYBOARD_COMPOSER_GAP = 28;
 const MIN_INPUT_HEIGHT = 56;
@@ -209,6 +226,17 @@ export const ChatWidget: React.FC = () => {
 
   // Application theme
   const { isDark, theme } = useTheme();
+  const { isLoggedIn, isLoading: authLoading, user } = useAuth();
+
+  const firstNameValue =
+    typeof user?.firstName === "string" ? user.firstName.trim() : "";
+  const accountName =
+    firstNameValue || user?.fullName || user?.name || "";
+  const firstName = isLoggedIn
+    ? accountName.trim().split(/\s+/)[0] ?? ""
+    : "";
+  const firstNameRef = useRef(firstName);
+  firstNameRef.current = firstName;
 
   const accentColor = theme.accent;
 
@@ -226,14 +254,16 @@ export const ChatWidget: React.FC = () => {
     setMessages([
       {
         role: "bot",
-        text: "Your chat session expired after an hour of inactivity. Your conversation has been cleared. What can I help you with?",
+        text: firstName
+          ? `Hi ${firstName}! Your chat session expired after an hour of inactivity. Your conversation has been cleared. What can I help you with?`
+          : "Your chat session expired after an hour of inactivity. Your conversation has been cleared. What can I help you with?",
       },
     ]);
     setInput("");
     setInputHeight(MIN_INPUT_HEIGHT);
     setShowTypingIndicator(false);
     setLoading(false);
-  }, []);
+  }, [firstName]);
 
   useEffect(() => {
     const remaining = CHAT_SESSION_TIMEOUT - (Date.now() - lastActivityAt);
@@ -331,10 +361,7 @@ export const ChatWidget: React.FC = () => {
     setShowTypingIndicator(false);
     setLoading(true);
 
-    const welcome =
-      WELCOME_MESSAGES[
-        Math.floor(Math.random() * WELCOME_MESSAGES.length)
-      ];
+    const welcome = getWelcomeMessage(firstName);
 
     await typeMessage(welcome);
   };
@@ -395,10 +422,9 @@ export const ChatWidget: React.FC = () => {
 
   // Initialize chat
   useEffect(() => {
-    const welcome =
-      WELCOME_MESSAGES[
-        Math.floor(Math.random() * WELCOME_MESSAGES.length)
-      ];
+    if (authLoading) return;
+
+    const welcome = getWelcomeMessage(firstNameRef.current);
 
     let cancelled = false;
 
@@ -437,7 +463,7 @@ export const ChatWidget: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [authLoading]);
 
   return (
     <View
@@ -480,12 +506,12 @@ export const ChatWidget: React.FC = () => {
           {/* New Chat */}
           <TouchableOpacity
             onPress={startNewChat}
-            disabled={loading}
+            disabled={loading || authLoading}
           >
             <Text
               style={{ color: accentColor }}
               className={`text-sm font-semibold ${
-                loading ? "opacity-40" : ""
+                loading || authLoading ? "opacity-40" : ""
               }`}
             >
               New Chat
@@ -587,7 +613,7 @@ export const ChatWidget: React.FC = () => {
             );
             setInputHeight(nextHeight);
           }}
-          editable={!loading}
+          editable={!loading && !authLoading}
           multiline
           textAlignVertical="top"
           returnKeyType="send"
@@ -598,10 +624,10 @@ export const ChatWidget: React.FC = () => {
         {/* Send button */}
         <TouchableOpacity
           onPress={() => sendMessage()}
-          disabled={loading || !input.trim()}
+          disabled={loading || authLoading || !input.trim()}
           style={{ backgroundColor: accentColor }}
           className={`h-14 px-4 rounded-lg items-center justify-center ${
-            loading || !input.trim() ? "opacity-50" : ""
+            loading || authLoading || !input.trim() ? "opacity-50" : ""
           }`}
         >
           <Text className="text-white text-sm font-semibold">
