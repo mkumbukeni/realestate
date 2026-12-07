@@ -2,6 +2,7 @@
 import React from "react";
 import { Tabs } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTheme } from "@/app/components/theme/ThemeContext";
@@ -103,12 +104,8 @@ export default function TabLayout() {
         options={{
           title: "Chat",
           tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons
-              name={
-                focused
-                  ? "chatbubble-ellipses"
-                  : "chatbubble-ellipses-outline"
-              }
+            <MaterialCommunityIcons
+              name={focused ? "robot" : "robot-outline"}
               size={size}
               color={color}
             />

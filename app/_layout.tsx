@@ -18,6 +18,7 @@ import {
   View,
 } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { GLOBAL_HEADER_HEIGHT } from "@/app/constants/layout";
 
 import NetInfo from "@react-native-community/netinfo";
 import "react-native-reanimated";
@@ -282,7 +283,6 @@ function GlobalHeader({
         right-0
         top-0
         z-50
-        h-[100px]
         flex-row
         items-center
         border-b
@@ -294,6 +294,7 @@ function GlobalHeader({
             : "border-gray-200 bg-white"
         }
       `}
+      style={{ height: GLOBAL_HEADER_HEIGHT }}
     >
       {/* ======================================================
           LEFT - ROTATING LOGO

@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { GLOBAL_HEADER_HEIGHT } from "@/app/constants/layout";
 
 type Props = {
   isDark: boolean;
@@ -27,7 +28,9 @@ export default function PropertiesErrorState({
 }: Props) {
   return (
     <SafeAreaView
+      edges={["left", "right", "bottom"]}
       className={`flex-1 ${isDark ? "bg-[#0d0d0d]" : "bg-white"}`}
+      style={{ paddingTop: GLOBAL_HEADER_HEIGHT }}
     >
       <StatusBar
         barStyle={isDark ? "light-content" : "dark-content"}

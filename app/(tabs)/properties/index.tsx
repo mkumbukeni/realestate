@@ -25,6 +25,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 
 import { useTheme } from "@/app/components/theme/ThemeContext";
+import { GLOBAL_HEADER_HEIGHT } from "@/app/constants/layout";
 import { useAuth } from "@/app/components/auth/AuthContext";
 import AuthRequiredModal from "@/app/components/auth/AuthRequiredModal";
 import LoginModal from "@/app/components/auth/LoginModal";
@@ -228,9 +229,11 @@ function PropertiesLoadingSkeleton({
 }) {
   return (
     <SafeAreaView
+      edges={["left", "right", "bottom"]}
       className={`flex-1 ${
         isDark ? "bg-[#0d0d0d]" : "bg-white"
       }`}
+      style={{ paddingTop: GLOBAL_HEADER_HEIGHT }}
     >
       <StatusBar
         barStyle={
@@ -853,9 +856,11 @@ export default function PropertiesScreen() {
 
   return (
     <SafeAreaView
+      edges={["left", "right", "bottom"]}
       className={`flex-1 ${
         isDark ? "bg-[#0d0d0d]" : "bg-white"
       }`}
+      style={{ paddingTop: GLOBAL_HEADER_HEIGHT }}
     >
       <StatusBar
         barStyle={isDark ? "light-content" : "dark-content"}

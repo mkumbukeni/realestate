@@ -1,4 +1,3 @@
-
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
 import React, {
@@ -370,8 +369,7 @@ export default function AgentsScreen() {
 
   const { theme } = useTheme();
 
-  const { width: windowWidth, height: windowHeight } =
-    useWindowDimensions();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
 
   // ============================================================
   // RESPONSIVE COLUMN CALCULATION
@@ -485,7 +483,9 @@ export default function AgentsScreen() {
       ];
 
       return fields.some((field) =>
-        String(field ?? "").toLowerCase().includes(normalizedSearch),
+        String(field ?? "")
+          .toLowerCase()
+          .includes(normalizedSearch),
       );
     },
     [normalizedSearch],
@@ -495,22 +495,21 @@ export default function AgentsScreen() {
   // CATEGORY FILTER
   // ============================================================
 
-  const matchesCategory = useCallback(
-    (agent: Agent, filter: AgentFilter) => {
-      const type = String(agent.agentType ?? "").trim().toLowerCase();
+  const matchesCategory = useCallback((agent: Agent, filter: AgentFilter) => {
+    const type = String(agent.agentType ?? "")
+      .trim()
+      .toLowerCase();
 
-      if (filter === "all") {
-        return true;
-      }
+    if (filter === "all") {
+      return true;
+    }
 
-      if (filter === "registered") {
-        return type === "registered";
-      }
+    if (filter === "registered") {
+      return type === "registered";
+    }
 
-      return type === "unregistered";
-    },
-    [],
-  );
+    return type === "unregistered";
+  }, []);
 
   // ============================================================
   // CATEGORY COUNTS
@@ -545,8 +544,7 @@ export default function AgentsScreen() {
   const filteredAgents = useMemo(
     () =>
       agents.filter(
-        (agent) =>
-          matchesCategory(agent, activeFilter) && matchesSearch(agent),
+        (agent) => matchesCategory(agent, activeFilter) && matchesSearch(agent),
       ),
     [agents, activeFilter, matchesCategory, matchesSearch],
   );
@@ -632,17 +630,11 @@ export default function AgentsScreen() {
           borderBottomColor: theme.border,
         }}
       >
-        <Text
-          className="text-2xl font-bold"
-          style={{ color: theme.text }}
-        >
+        <Text className="text-2xl font-bold" style={{ color: theme.text }}>
           Agents
         </Text>
 
-        <Text
-          className="mt-1 text-sm"
-          style={{ color: theme.textMuted }}
-        >
+        <Text className="mt-1 text-sm" style={{ color: theme.textMuted }}>
           Meet our real estate professionals
         </Text>
 
@@ -728,11 +720,7 @@ export default function AgentsScreen() {
             alignSelf: isLandscape ? "center" : "stretch",
           }}
         >
-          <Ionicons
-            name="search-outline"
-            size={20}
-            color={theme.placeholder}
-          />
+          <Ionicons name="search-outline" size={20} color={theme.placeholder} />
 
           <TextInput
             value={search}
@@ -754,11 +742,7 @@ export default function AgentsScreen() {
               accessibilityLabel="Clear search"
               hitSlop={10}
             >
-              <Ionicons
-                name="close-circle"
-                size={20}
-                color={theme.textMuted}
-              />
+              <Ionicons name="close-circle" size={20} color={theme.textMuted} />
             </TouchableOpacity>
           )}
         </View>
@@ -767,10 +751,7 @@ export default function AgentsScreen() {
       {/* AGENT LIST / LOADING SKELETON */}
 
       {loading ? (
-        <AgentsLoadingSkeleton
-          theme={theme}
-          numColumns={numColumns}
-        />
+        <AgentsLoadingSkeleton theme={theme} numColumns={numColumns} />
       ) : (
         <FlatList
           key={`agents-grid-${numColumns}`}
