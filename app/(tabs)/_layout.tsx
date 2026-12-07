@@ -14,6 +14,7 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        tabBarHideOnKeyboard: true,
 
         tabBarActiveTintColor: theme.accent,
         tabBarInactiveTintColor: isDark ? "#ffffff" : "#111111",
@@ -98,6 +99,24 @@ export default function TabLayout() {
       />
 
       <Tabs.Screen
+        name="chat"
+        options={{
+          title: "Chat",
+          tabBarIcon: ({ color, size, focused }) => (
+            <Ionicons
+              name={
+                focused
+                  ? "chatbubble-ellipses"
+                  : "chatbubble-ellipses-outline"
+              }
+              size={size}
+              color={color}
+            />
+          ),
+        }}
+      />
+
+      <Tabs.Screen
         name="others"
         options={{
           title: "Others",
@@ -115,13 +134,6 @@ export default function TabLayout() {
         }}
       />
 
-      {/* Keep the profile route accessible, but hide it from the tab bar */}
-      <Tabs.Screen
-        name="profile"
-        options={{
-          href: null,
-        }}
-      />
     </Tabs>
   );
 }
