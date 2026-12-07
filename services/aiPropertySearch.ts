@@ -25,6 +25,10 @@ export interface AiPropertySearchCriteria {
   price: NumericSearchFilter;
 }
 
+export type AiPropertySearchInterpretation =
+  | { intent: "search"; criteria: AiPropertySearchCriteria }
+  | { intent: "not_search" };
+
 interface GeminiSearchResponse {
   candidates?: {
     content?: { parts?: { text?: string; thought?: boolean }[] };
@@ -70,6 +74,7 @@ function parseNumericFilter(
 async function generateGeminiJson(
   prompt: string,
   maxOutputTokens: number,
+  systemInstruction = "Return valid JSON only. Do not include markdown.",
 ): Promise<Record<string, unknown>> {
   const apiKey = process.env.EXPO_PUBLIC_GOOGLE_API_KEY;
 
@@ -89,7 +94,7 @@ async function generateGeminiJson(
         },
         body: JSON.stringify({
           systemInstruction: {
-            parts: [{ text: "Return valid JSON only. Do not include markdown." }],
+            parts: [{ text: systemInstruction }],
           },
           contents: [{ role: "user", parts: [{ text: prompt }] }],
           generationConfig: {
@@ -143,11 +148,14 @@ async function generateGeminiJson(
 
 export async function interpretPropertySearch(
   query: string,
-): Promise<AiPropertySearchCriteria> {
+): Promise<AiPropertySearchInterpretation> {
   const parsed = await generateGeminiJson(
     [
-      "Extract filters from this Malawi property search. Prices are MWK; convert shorthand like 500k to 500000.",
-      'Return keys: listingType ("sale", "rent", or "any"), location (string), propertyType (string), additionalRequirements (other requested features or empty string), and for each of price, bedrooms, bathrooms return <field>Operator, <field>Value, and <field>UpperValue.',
+      "Classify the user's message as a property search request or not a property search request.",
+      "Use intent=search only when the user asks to find, browse, compare, or filter available properties. Use intent=not_search for greetings, general conversation, questions, advice requests, explanations, process questions, and unrelated topics, even if they mention real estate.",
+      'For a search, return intent="search" plus listingType ("sale", "rent", or "any"), location, propertyType, additionalRequirements, and for price, bedrooms, and bathrooms return <field>Operator, <field>Value, and <field>UpperValue.',
+      'For anything that is not a property search, return only {"intent":"not_search"}. Do not answer the message.',
+      "Search context is Malawi and prices are MWK; convert shorthand like 500k to 500000.",
       'Operators: "gt" means strictly greater than (>), "gte" means greater than or equal to (>=), "lt" means strictly less than (<), "lte" means less than or equal to (<=), "eq" means exactly equal to (=), "between" means inclusive range, and "any" means no filter.',
       "Map greater than/more than/above/over/> to gt; at least/no less than/>= to gte; less than/below/under/fewer than/< to lt; at most/up to/no more than/<= to lte; exactly/equal to/= to eq. A bare count like '3 bedrooms' means eq; '3+ bedrooms' means gte; '2-4 bedrooms' means between. Put the first boundary in Value and the second in UpperValue for between. Use empty strings for unspecified text fields and 'any'/0 for unspecified numeric filters. Do not invent criteria.",
       "Put amenities or qualitative preferences such as garden, pool, quiet area, or nearby schools in additionalRequirements. Use an empty string if there are no other preferences.",
@@ -156,21 +164,26 @@ export async function interpretPropertySearch(
     220,
   );
 
+  if (parsed.intent !== "search") return { intent: "not_search" };
+
   return {
-    listingType:
-      parsed.listingType === "sale" || parsed.listingType === "rent"
-        ? parsed.listingType
-        : "any",
-    location: typeof parsed.location === "string" ? parsed.location.trim() : "",
-    propertyType:
-      typeof parsed.propertyType === "string" ? parsed.propertyType.trim() : "",
-    additionalRequirements:
-      typeof parsed.additionalRequirements === "string"
-        ? parsed.additionalRequirements.trim()
-        : "",
-    bedrooms: parseNumericFilter(parsed, "bedrooms"),
-    bathrooms: parseNumericFilter(parsed, "bathrooms"),
-    price: parseNumericFilter(parsed, "price"),
+    intent: "search",
+    criteria: {
+      listingType:
+        parsed.listingType === "sale" || parsed.listingType === "rent"
+          ? parsed.listingType
+          : "any",
+      location: typeof parsed.location === "string" ? parsed.location.trim() : "",
+      propertyType:
+        typeof parsed.propertyType === "string" ? parsed.propertyType.trim() : "",
+      additionalRequirements:
+        typeof parsed.additionalRequirements === "string"
+          ? parsed.additionalRequirements.trim()
+          : "",
+      bedrooms: parseNumericFilter(parsed, "bedrooms"),
+      bathrooms: parseNumericFilter(parsed, "bathrooms"),
+      price: parseNumericFilter(parsed, "price"),
+    },
   };
 }
 

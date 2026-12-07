@@ -137,8 +137,17 @@ export default function HomeScreen() {
     setAiSearchStatus("AI is understanding your request…");
 
     try {
-      const criteria = await interpretPropertySearch(query);
+      const interpretation = await interpretPropertySearch(query);
       if (requestId !== aiSearchRequestId.current) return;
+
+      if (interpretation.intent === "not_search") {
+        setAiSearchResults(null);
+        setAiSearchSummary("");
+        setAiSearchStatus("Please describe the property you want to find, including location, sale or rent, rooms, or budget.");
+        return;
+      }
+
+      const criteria = interpretation.criteria;
 
       setAiSearchSummary(describePropertyCriteria(criteria));
       const numericMatches = homeSearchProperties.filter((property) =>
