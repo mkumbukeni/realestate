@@ -66,7 +66,7 @@ const AgentCard: React.FC<AgentCardProps> = ({ agent, isFullWidth = false, onPre
       className="mb-4 overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-[#171717]"
     >
       {/* Agent image */}
-      <View className="relative h-48 w-full items-center justify-center bg-neutral-200 dark:bg-neutral-800">
+      <View className="relative h-36 w-full items-center justify-center bg-neutral-200 dark:bg-neutral-800">
         {imageUri ? (
           <Image
             source={{ uri: imageUri }}
@@ -87,130 +87,109 @@ const AgentCard: React.FC<AgentCardProps> = ({ agent, isFullWidth = false, onPre
         )}
 
         {/* Agent type badge */}
-        <View className="absolute left-3 top-3 rounded-lg bg-red-600 px-3 py-1.5">
-          <Text className="text-[11px] font-bold text-white">
+        <View className="absolute left-2 top-2 rounded-md bg-red-600 px-2 py-1">
+          <Text className="text-[10px] font-bold text-white">
             {agentType}
           </Text>
         </View>
       </View>
 
       {/* Agent information */}
-      <View className="p-4">
+      <View className="p-3">
         <Text
           numberOfLines={1}
-          className="text-base font-bold text-neutral-900 dark:text-white"
+          className="text-sm font-bold text-neutral-900 dark:text-white"
         >
           {agentName}
         </Text>
 
-        {/* Region */}
-        <View className="mt-3 flex-row items-start">
-          <Ionicons
-            name="map-outline"
-            size={16}
-            color="#ef4444"
-            style={{ marginTop: 2 }}
-          />
-
-          <View className="ml-2 flex-1">
-            <Text className="text-xs text-neutral-500 dark:text-neutral-400">
-              Region
-            </Text>
-
-            <Text className="text-sm text-neutral-700 dark:text-neutral-200">
+        <View className="mt-2 flex-row flex-wrap">
+          <View className="w-1/2 pr-2 pb-2">
+            <View className="flex-row items-center">
+              <Ionicons name="map-outline" size={13} color="#ef4444" />
+              <Text className="ml-1 text-[10px] text-neutral-500 dark:text-neutral-400">
+                Region
+              </Text>
+            </View>
+            <Text
+              numberOfLines={1}
+              className="mt-0.5 text-xs text-neutral-700 dark:text-neutral-200"
+            >
               {regions.length > 0 ? regions.join(", ") : "Not specified"}
             </Text>
           </View>
-        </View>
 
-        {/* District */}
-        <View className="mt-2 flex-row items-start">
-          <Ionicons
-            name="location-outline"
-            size={16}
-            color="#ef4444"
-            style={{ marginTop: 2 }}
-          />
-
-          <View className="ml-2 flex-1">
-            <Text className="text-xs text-neutral-500 dark:text-neutral-400">
-              District
-            </Text>
-
-            <Text className="text-sm text-neutral-700 dark:text-neutral-200">
+          <View className="w-1/2 pl-2 pb-2">
+            <View className="flex-row items-center">
+              <Ionicons name="location-outline" size={13} color="#ef4444" />
+              <Text className="ml-1 text-[10px] text-neutral-500 dark:text-neutral-400">
+                District
+              </Text>
+            </View>
+            <Text
+              numberOfLines={1}
+              className="mt-0.5 text-xs text-neutral-700 dark:text-neutral-200"
+            >
               {districts.length > 0
                 ? districts.join(", ")
                 : address || "Not specified"}
             </Text>
           </View>
-        </View>
 
-        {/* Specific coverage locations */}
-        {locations.length > 0 && (
-          <View className="mt-2 flex-row items-start">
-            <Ionicons
-              name="navigate-outline"
-              size={16}
-              color="#ef4444"
-              style={{ marginTop: 2 }}
-            />
-
-            <View className="ml-2 flex-1">
-              <Text className="text-xs text-neutral-500 dark:text-neutral-400">
-                Areas Covered
-              </Text>
-
-              <Text className="text-sm text-neutral-700 dark:text-neutral-200">
+          {locations.length > 0 && (
+            <View className="w-full pb-2">
+              <View className="flex-row items-center">
+                <Ionicons name="navigate-outline" size={13} color="#ef4444" />
+                <Text className="ml-1 text-[10px] text-neutral-500 dark:text-neutral-400">
+                  Areas Covered
+                </Text>
+              </View>
+              <Text
+                numberOfLines={1}
+                className="mt-0.5 text-xs text-neutral-700 dark:text-neutral-200"
+              >
                 {locations.join(", ")}
               </Text>
             </View>
-          </View>
-        )}
+          )}
 
-        {/* Contact details */}
-        {agent.phone ? (
-          <View className="mt-3 flex-row items-center">
-            <Ionicons
-              name="call-outline"
-              size={15}
-              color="#9ca3af"
-            />
-
-            <Text
-              numberOfLines={1}
-              className="ml-2 flex-1 text-sm text-neutral-600 dark:text-neutral-400"
-            >
-              {agent.phone}
-            </Text>
-          </View>
-        ) : null}
-
-        {agent.email ? (
-          <View className="mt-2 flex-row items-center">
-            <Ionicons
-              name="mail-outline"
-              size={15}
-              color="#9ca3af"
-            />
-
-            <Text
-              numberOfLines={1}
-              className="ml-2 flex-1 text-sm text-neutral-600 dark:text-neutral-400"
-            >
-              {agent.email}
-            </Text>
-          </View>
-        ) : null}
+          {(agent.phone || agent.email) && (
+            <View className="w-full flex-row border-t border-neutral-200 pt-2 dark:border-neutral-800">
+              {agent.phone ? (
+                <View className="mr-2 flex-1 flex-row items-center">
+                  <Ionicons name="call-outline" size={13} color="#9ca3af" />
+                  <Text
+                    numberOfLines={1}
+                    className="ml-1 flex-1 text-[10px] text-neutral-600 dark:text-neutral-400"
+                  >
+                    {agent.phone}
+                  </Text>
+                </View>
+              ) : null}
+              {agent.email ? (
+                <View className="flex-1 flex-row items-center">
+                  <Ionicons name="mail-outline" size={13} color="#9ca3af" />
+                  <Text
+                    numberOfLines={1}
+                    className="ml-1 flex-1 text-[10px] text-neutral-600 dark:text-neutral-400"
+                  >
+                    {agent.email}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          )}
+        </View>
 
         {/* View profile */}
-        <View className="mt-4 flex-row items-center justify-between border-t border-neutral-200 pt-3 dark:border-neutral-800">
-          <Text className="text-sm font-semibold text-red-600">
+        <View className="mt-2 flex-row items-center justify-between border-t border-neutral-200 pt-2 dark:border-neutral-800">
+          <Text className="text-xs font-semibold text-red-600">
             View profile
           </Text>
 
           <Ionicons
             name="arrow-forward-circle-outline"
-            size={23}
+            size={19}
             color="#dc2626"
           />
         </View>
