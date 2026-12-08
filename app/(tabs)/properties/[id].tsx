@@ -25,6 +25,9 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 
 import SideMenu from "@/app/components/sidebar/SideMenu";
+import AuthRequiredModal from "@/app/components/auth/AuthRequiredModal";
+import LoginModal from "@/app/components/auth/LoginModal";
+import RegisterModal from "@/app/components/auth/RegisterModal";
 
 import { useAuth } from "@/app/components/auth/AuthContext";
 
@@ -602,7 +605,7 @@ export default function PropertyDetailsScreen() {
   // AUTHENTICATED USER
   // ============================================================
 
-  const { user, isLoggedIn, getAuthHeaders } = useAuth();
+  const { user, isLoggedIn, isLoading: authLoading, getAuthHeaders } = useAuth();
 
   const loggedInUserId = user?.id;
 
@@ -641,6 +644,12 @@ export default function PropertyDetailsScreen() {
   const [menuVisible, setMenuVisible] = useState(false);
 
   const [messageModalVisible, setMessageModalVisible] = useState(false);
+
+  const [authRequiredVisible, setAuthRequiredVisible] = useState(true);
+
+  const [loginModalVisible, setLoginModalVisible] = useState(false);
+
+  const [registerModalVisible, setRegisterModalVisible] = useState(false);
 
   const [messageText, setMessageText] = useState("");
 
@@ -1280,6 +1289,65 @@ export default function PropertyDetailsScreen() {
       },
     });
   };
+
+  if (authLoading || !isLoggedIn) {
+    return (
+      <SafeAreaView
+        className={`flex-1 items-center justify-center px-6 ${isDark ? "bg-[#0d0d0d]" : "bg-gray-50"}`}
+        edges={["top", "left", "right"]}
+      >
+        <StatusBar
+          barStyle={isDark ? "light-content" : "dark-content"}
+          backgroundColor={isDark ? "#0d0d0d" : "#f9fafb"}
+        />
+        <Ionicons
+          name={authLoading ? "person-circle-outline" : "lock-closed-outline"}
+          size={48}
+          color="#ef4444"
+        />
+        <Text className={`mt-4 text-center text-lg font-bold ${isDark ? "text-white" : "text-gray-900"}`}>
+          {authLoading ? "Checking your account..." : "Sign in to view property details"}
+        </Text>
+        {!authLoading && (
+          <Pressable
+            onPress={() => setAuthRequiredVisible(true)}
+            className="mt-4 rounded-lg bg-red-600 px-5 py-3"
+          >
+            <Text className="font-semibold text-white">Sign in or Register</Text>
+          </Pressable>
+        )}
+        <AuthRequiredModal
+          visible={!authLoading && authRequiredVisible}
+          onClose={() => setAuthRequiredVisible(false)}
+          onLogin={() => {
+            setAuthRequiredVisible(false);
+            setLoginModalVisible(true);
+          }}
+          onRegister={() => {
+            setAuthRequiredVisible(false);
+            setRegisterModalVisible(true);
+          }}
+        />
+        <LoginModal
+          visible={loginModalVisible}
+          onClose={() => setLoginModalVisible(false)}
+          onLogin={() => setLoginModalVisible(false)}
+          onRegister={() => {
+            setLoginModalVisible(false);
+            setRegisterModalVisible(true);
+          }}
+        />
+        <RegisterModal
+          visible={registerModalVisible}
+          onClose={() => setRegisterModalVisible(false)}
+          onSignIn={() => {
+            setRegisterModalVisible(false);
+            setLoginModalVisible(true);
+          }}
+        />
+      </SafeAreaView>
+    );
+  }
 
   // ============================================================
   // FACEBOOK-STYLE LOADING SCREEN

@@ -22,7 +22,7 @@ import { useAppColorScheme as useColorScheme } from "@/app/components/theme/Them
 import { useAuth } from "@/app/components/auth/AuthContext";
 import { addClient } from "@/app/services/client/clientService";
 import { ConfirmationModal } from "@/app/components/listProperty/dialogs/ConfirmationModal";
-import { LocationSelectorModal } from "@/app/components/listProperty/dialogs/LocationSelectorModal";
+import { LocationSelectorDropdown } from "@/app/components/listProperty/dialogs/LocationSelectorModal";
 import { InputField, RadioButton, SectionTitle, SelectField } from "@/app/components/listProperty/fields/FormFields";
 import { PhoneField } from "@/app/components/listProperty/fields/PhoneField";
 import type { FormData, PostCode, SelectKey, SubmitPayload } from "@/app/components/listProperty/formTypes";
@@ -40,6 +40,7 @@ const PROPERTY_TYPES = [
   "Commercial",
   "Industrial",
   "Agricultural",
+  "Land",
 ];
 
 const initialFormData: FormData = {
@@ -369,33 +370,6 @@ export default function ListPropertyForm({
     }
   }, [activeSelect, regions, districts, areas]);
 
-  const filteredOptions = useMemo(() => {
-    const query = optionSearch.trim().toLowerCase();
-
-    if (!query) {
-      return selectOptions;
-    }
-
-    return selectOptions.filter((option) =>
-      option.toLowerCase().includes(query),
-    );
-  }, [selectOptions, optionSearch]);
-
-  const selectTitle = useMemo(() => {
-    switch (activeSelect) {
-      case "propertyType":
-        return "Select Property Type";
-      case "region":
-        return "Select Region";
-      case "district":
-        return "Select District";
-      case "area":
-        return "Select Area";
-      default:
-        return "Select an Option";
-    }
-  }, [activeSelect]);
-
   const updateField = <K extends keyof FormData>(
     field: K,
     value: FormData[K],
@@ -417,8 +391,8 @@ export default function ListPropertyForm({
       return;
     }
 
+    setActiveSelect((current) => current === field ? null : field);
     setOptionSearch("");
-    setActiveSelect(field);
   };
 
   const handleSelectOption = (value: string) => {
@@ -454,6 +428,17 @@ export default function ListPropertyForm({
     setActiveSelect(null);
     setOptionSearch("");
   };
+
+  const renderLocationDropdown = (field: SelectKey) =>
+    activeSelect === field ? (
+      <LocationSelectorDropdown
+        activeSelect={activeSelect} options={selectOptions}
+        optionSearch={optionSearch} setOptionSearch={setOptionSearch}
+        formData={formData} handleSelectOption={handleSelectOption}
+        locationError={locationError} loadLocations={loadLocations}
+        isDark={isDark} colors={colors}
+      />
+    ) : null;
 
   /**
    * Validates the form and prepares a payload.
@@ -829,6 +814,10 @@ export default function ListPropertyForm({
             )}
           </View>
 
+          <View
+            pointerEvents={isLoggedIn ? "auto" : "none"}
+            style={!isLoggedIn ? { opacity: 0.55 } : undefined}
+          >
           {/* Personal information: names are read-only */}
           <SectionTitle
             title="Personal Information"
@@ -969,6 +958,7 @@ export default function ListPropertyForm({
             onPress={() => openSelect("propertyType")}
             isDark={isDark}
           />
+          {renderLocationDropdown("propertyType")}
 
           <SelectField
             label="Region"
@@ -984,6 +974,7 @@ export default function ListPropertyForm({
             }
             isDark={isDark}
           />
+          {renderLocationDropdown("region")}
 
           <SelectField
             label="District"
@@ -1003,6 +994,7 @@ export default function ListPropertyForm({
             }
             isDark={isDark}
           />
+          {renderLocationDropdown("district")}
 
           <SelectField
             label="Area"
@@ -1022,6 +1014,7 @@ export default function ListPropertyForm({
             }
             isDark={isDark}
           />
+          {renderLocationDropdown("area")}
 
           {loadingLocations && (
             <View className="mb-5 flex-row items-center">
@@ -1386,6 +1379,7 @@ export default function ListPropertyForm({
               </>
             )}
           </TouchableOpacity>
+          </View>
         </ScrollView>
       </View>
 
@@ -1397,14 +1391,6 @@ export default function ListPropertyForm({
         submitting={submitting} pendingPayload={pendingPayload}
         cancelConfirmation={cancelConfirmation} confirmSubmit={confirmSubmit}
         formatPrice={formatPrice} combinePhoneNumber={combinePhoneNumber}
-      />
-      <LocationSelectorModal
-        activeSelect={activeSelect} selectTitle={selectTitle}
-        filteredOptions={filteredOptions} optionSearch={optionSearch}
-        setOptionSearch={setOptionSearch} setActiveSelect={setActiveSelect}
-        formData={formData} handleSelectOption={handleSelectOption}
-        locationError={locationError} loadLocations={loadLocations}
-        isDark={isDark} colors={colors}
       />
     </KeyboardAvoidingView>
   );

@@ -14,10 +14,12 @@ import {
 import { useAppColorScheme as useColorScheme } from "@/app/components/theme/ThemeContext";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { useAuth } from "@/app/components/auth/AuthContext";
 
 export default function SpecialPropertyRequestScreen() {
   const colorScheme = useColorScheme();
   const isDark = colorScheme !== "light";
+  const { isLoggedIn } = useAuth();
 
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -38,6 +40,7 @@ export default function SpecialPropertyRequestScreen() {
 
   const [activeDropdown, setActiveDropdown] =
     useState<string | null>(null);
+  const [dropdownSearch, setDropdownSearch] = useState("");
 
   const listingTypes = ["For Sale", "For Rent"];
 
@@ -76,7 +79,7 @@ export default function SpecialPropertyRequestScreen() {
     "Area 25",
   ];
 
-  const Dropdown = ({
+  const renderDropdown = ({
     label,
     value,
     placeholder,
@@ -94,6 +97,9 @@ export default function SpecialPropertyRequestScreen() {
     onSelect: (value: string) => void;
   }) => {
     const isOpen = activeDropdown === name;
+    const filteredOptions = options.filter((option) =>
+      option.toLowerCase().includes(dropdownSearch.trim().toLowerCase()),
+    );
 
     return (
       <View className="mb-4 flex-1">
@@ -111,9 +117,10 @@ export default function SpecialPropertyRequestScreen() {
         {/* DROPDOWN BUTTON */}
         <Pressable
           disabled={disabled}
-          onPress={() =>
-            setActiveDropdown(isOpen ? null : name)
-          }
+          onPress={() => {
+            setActiveDropdown(isOpen ? null : name);
+            setDropdownSearch("");
+          }}
           className={`h-[48px] flex-row items-center justify-between rounded-md border px-3 ${
             disabled
               ? isDark
@@ -167,12 +174,36 @@ export default function SpecialPropertyRequestScreen() {
                 : "border-gray-200 bg-white"
             }`}
           >
-            {options.map((option) => (
+            <View className={`flex-row items-center border-b px-3 ${isDark ? "border-[#303030]" : "border-gray-200"}`}>
+              <Ionicons name="search" size={17} color={isDark ? "#777777" : "#6b7280"} />
+              <TextInput
+                value={dropdownSearch}
+                onChangeText={setDropdownSearch}
+                placeholder="Search options..."
+                placeholderTextColor={isDark ? "#777777" : "#9ca3af"}
+                autoCapitalize="none"
+                autoCorrect={false}
+                returnKeyType="search"
+                className={`ml-2 h-11 flex-1 text-[14px] ${isDark ? "text-white" : "text-gray-900"}`}
+              />
+            </View>
+            <ScrollView
+              className="max-h-56"
+              keyboardShouldPersistTaps="handled"
+              nestedScrollEnabled
+              showsVerticalScrollIndicator={false}
+            >
+            {filteredOptions.length === 0 ? (
+              <Text className={`px-3 py-4 text-[14px] ${isDark ? "text-gray-400" : "text-gray-500"}`}>
+                No matching options found.
+              </Text>
+            ) : filteredOptions.map((option) => (
               <Pressable
                 key={option}
                 onPress={() => {
                   onSelect(option);
                   setActiveDropdown(null);
+                  setDropdownSearch("");
                 }}
                 className={
                   isDark
@@ -191,6 +222,7 @@ export default function SpecialPropertyRequestScreen() {
                 </Text>
               </Pressable>
             ))}
+            </ScrollView>
           </View>
         )}
       </View>
@@ -300,6 +332,23 @@ export default function SpecialPropertyRequestScreen() {
               paddingBottom: 120,
             }}
           >
+            {!isLoggedIn && (
+              <View
+                className="mb-4 rounded-lg border p-3"
+                style={{
+                  borderColor: isDark ? "#713f12" : "#fcd34d",
+                  backgroundColor: isDark ? "#29200d" : "#fffbeb",
+                }}
+              >
+                <Text style={{ color: isDark ? "#fde68a" : "#92400e" }}>
+                  Sign in to enable and submit this form.
+                </Text>
+              </View>
+            )}
+            <View
+              pointerEvents={isLoggedIn ? "auto" : "none"}
+              style={!isLoggedIn ? { opacity: 0.55 } : undefined}
+            >
             {/* CONTACT INFORMATION */}
 
             <Text
@@ -572,72 +621,70 @@ export default function SpecialPropertyRequestScreen() {
             {/* LISTING / PROPERTY / REGION */}
 
             <View className="flex-col gap-4 md:flex-row">
-              <Dropdown
-                label="Listing Type"
-                value={listingType}
-                placeholder="Select listing type"
-                options={listingTypes}
-                name="listing"
-                onSelect={setListingType}
-              />
+              {renderDropdown({
+                label: "Listing Type",
+                value: listingType,
+                placeholder: "Select listing type",
+                options: listingTypes,
+                name: "listing",
+                onSelect: setListingType,
+              })}
 
-              <Dropdown
-                label="Property Type"
-                value={propertyType}
-                placeholder="Select property type"
-                options={propertyTypes}
-                name="property"
-                onSelect={setPropertyType}
-              />
+              {renderDropdown({
+                label: "Property Type",
+                value: propertyType,
+                placeholder: "Select property type",
+                options: propertyTypes,
+                name: "property",
+                onSelect: setPropertyType,
+              })}
 
-              <Dropdown
-                label="Region"
-                value={region}
-                placeholder="Select region"
-                options={regions}
-                name="region"
-                onSelect={(value) => {
+              {renderDropdown({
+                label: "Region",
+                value: region,
+                placeholder: "Select region",
+                options: regions,
+                name: "region",
+                onSelect: (value) => {
                   setRegion(value);
                   setDistrict("");
                   setArea("");
-                }}
-              />
+                },
+              })}
             </View>
 
             {/* DISTRICT / AREAS */}
 
             <View className="flex-col gap-4 md:flex-row">
-              <Dropdown
-                label="District"
-                value={district}
-                placeholder={
+              {renderDropdown({
+                label: "District",
+                value: district,
+                placeholder:
                   region
                     ? "Select District"
-                    : "Select Region first"
-                }
-                options={districts}
-                name="district"
-                disabled={!region}
-                onSelect={(value) => {
+                    : "Select Region first",
+                options: districts,
+                name: "district",
+                disabled: !region,
+                onSelect: (value) => {
                   setDistrict(value);
                   setArea("");
-                }}
-              />
+                },
+              })}
 
               <View className="flex-[2]">
-                <Dropdown
-                  label="Areas"
-                  value={area}
-                  placeholder={
+                {renderDropdown({
+                  label: "Areas",
+                  value: area,
+                  placeholder:
                     district
                       ? "Select Areas..."
-                      : "Select District first"
-                  }
-                  options={areas}
-                  name="area"
-                  disabled={!district}
-                  onSelect={setArea}
-                />
+                      : "Select District first",
+                  options: areas,
+                  name: "area",
+                  disabled: !district,
+                  onSelect: setArea,
+                })}
               </View>
             </View>
 
@@ -701,12 +748,14 @@ export default function SpecialPropertyRequestScreen() {
 
             <Pressable
               onPress={handleSubmit}
+              disabled={!isLoggedIn}
               className="mt-4 h-[44px] items-center justify-center rounded-md bg-red-600 active:bg-red-700"
             >
               <Text className="text-[14px] font-medium text-white">
                 Submit
               </Text>
             </Pressable>
+            </View>
           </ScrollView>
         </View>
       </KeyboardAvoidingView>

@@ -152,7 +152,7 @@ export async function interpretPropertySearch(
   const parsed = await generateGeminiJson(
     [
       "Classify the user's message as a property search request or not a property search request.",
-      "Use intent=search only when the user asks to find, browse, compare, or filter available properties. Use intent=not_search for greetings, general conversation, questions, advice requests, explanations, process questions, and unrelated topics, even if they mention real estate.",
+      "Use intent=search when the user wants to find, browse, compare, or filter properties, asks what listings are currently available, or asks for current listing matches using criteria such as location, rent or sale, type, budget, rooms, or features. This includes natural questions like 'what houses do you have in Lilongwe?' and follow-up requests to search a different area or budget. Use intent=not_search for greetings, general conversation, real estate advice or explanations, app process questions, and unrelated topics.",
       'For a search, return intent="search" plus listingType ("sale", "rent", or "any"), location, propertyType, additionalRequirements, and for price, bedrooms, and bathrooms return <field>Operator, <field>Value, and <field>UpperValue.',
       'For anything that is not a property search, return only {"intent":"not_search"}. Do not answer the message.',
       "Search context is Malawi and prices are MWK; convert shorthand like 500k to 500000.",

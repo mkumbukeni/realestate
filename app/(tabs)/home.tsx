@@ -48,6 +48,10 @@ import {
   fetchNearbyProperties,
   fetchProperties,
 } from "@/app/services/properties/propertyApi";
+import {
+  consumeGuestAiMessage,
+  GUEST_AI_DAILY_MESSAGE_LIMIT,
+} from "@/app/services/guestAiUsage";
 
 /* ============================================================
    HOME SCREEN
@@ -98,6 +102,7 @@ export default function HomeScreen() {
   const [aiSearchStatus, setAiSearchStatus] = useState("");
   const [aiSearchSummary, setAiSearchSummary] = useState("");
   const [aiSearchResults, setAiSearchResults] = useState<Property[] | null>(null);
+  const [aiSearchAuthPrompt, setAiSearchAuthPrompt] = useState(false);
   const [visibleAiResults, setVisibleAiResults] = useState(8);
   const aiSearchRequestId = useRef(0);
 
@@ -132,6 +137,23 @@ export default function HomeScreen() {
 
     const requestId = ++aiSearchRequestId.current;
     setAiSearchLoading(true);
+
+    let promptAfterSearch = false;
+    if (!isLoggedIn) {
+      const guestUsage = await consumeGuestAiMessage();
+      if (requestId !== aiSearchRequestId.current) return;
+      if (!guestUsage.allowed) {
+        setAiSearchLoading(false);
+        setAiSearchAuthPrompt(true);
+        setAiSearchStatus(
+          `You’ve used your ${GUEST_AI_DAILY_MESSAGE_LIMIT} guest AI requests for today across Chat and Home AI Search. Sign in or register to continue.`,
+        );
+        setAuthModalVisible(true);
+        return;
+      }
+      promptAfterSearch = guestUsage.count >= GUEST_AI_DAILY_MESSAGE_LIMIT;
+    }
+
     setAiSearchResults(null);
     setAiSearchSummary("");
     setAiSearchStatus("AI is understanding your request…");
@@ -230,6 +252,10 @@ export default function HomeScreen() {
     } finally {
       if (requestId === aiSearchRequestId.current) {
         setAiSearchLoading(false);
+        if (promptAfterSearch && !isLoggedIn) {
+          setAiSearchAuthPrompt(true);
+          setAuthModalVisible(true);
+        }
       }
     }
   };
@@ -467,6 +493,7 @@ export default function HomeScreen() {
       return;
     }
 
+    setAiSearchAuthPrompt(false);
     setPendingProperty(property);
     setAuthModalVisible(true);
   };
@@ -474,12 +501,14 @@ export default function HomeScreen() {
   // AUTH REQUIRED -> LOGIN
   const handleAuthRequiredLogin = () => {
     setAuthModalVisible(false);
+    setAiSearchAuthPrompt(false);
     setLoginVisible(true);
   };
 
   // AUTH REQUIRED -> REGISTER
   const handleAuthRequiredRegister = () => {
     setAuthModalVisible(false);
+    setAiSearchAuthPrompt(false);
     setRegisterVisible(true);
   };
 
@@ -489,6 +518,7 @@ export default function HomeScreen() {
     _response: Record<string, unknown>,
   ) => {
     setLoginVisible(false);
+    setAiSearchAuthPrompt(false);
 
     if (pendingProperty) {
       const propertyToOpen = pendingProperty;
@@ -511,6 +541,7 @@ export default function HomeScreen() {
   const handleCloseAuthRequired = () => {
     setAuthModalVisible(false);
     setPendingProperty(null);
+    setAiSearchAuthPrompt(false);
   };
 
   // CLOSE LOGIN
@@ -1110,6 +1141,10 @@ export default function HomeScreen() {
       {/* AUTH REQUIRED MODAL */}
       <AuthRequiredModal
         visible={authModalVisible}
+        title={aiSearchAuthPrompt ? "Sign in to continue AI search" : undefined}
+        description={aiSearchAuthPrompt
+          ? `You’ve used your ${GUEST_AI_DAILY_MESSAGE_LIMIT} guest AI requests for today across Chat and Home AI Search. Sign in or register to continue searching and view full property details.`
+          : undefined}
         onClose={handleCloseAuthRequired}
         onLogin={handleAuthRequiredLogin}
         onRegister={handleAuthRequiredRegister}

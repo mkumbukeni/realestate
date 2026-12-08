@@ -18,13 +18,6 @@ export default function PropertiesLayout() {
       />
 
       <Stack.Screen
-        name="all-properties"
-        options={{
-          headerShown: false,
-        }}
-      />
-
-      <Stack.Screen
         name="[id]"
         options={{
           headerShown: false,
