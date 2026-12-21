@@ -1,5 +1,6 @@
 
 import React, { useCallback, useState, useEffect, useRef } from "react";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import {
   AppState,
   Animated,
@@ -22,7 +23,9 @@ import AuthRequiredModal from "@/app/components/auth/AuthRequiredModal";
 import LoginModal from "@/app/components/auth/LoginModal";
 import RegisterModal from "@/app/components/auth/RegisterModal";
 import { fetchProperties } from "@/app/services/properties/propertyApi";
+import { fetchAgents } from "@/app/services/agent/agentApi";
 import type { Property } from "@/app/types/properties/property";
+import type { Agent } from "@/app/types/agents/agent";
 import {
   findMatchingPropertyIds,
   interpretPropertySearch,
@@ -42,6 +45,7 @@ interface ChatMessage {
   role: "user" | "bot";
   text: string;
   propertyResults?: Property[];
+  agentResults?: { property?: Property; agent: Agent }[];
 }
 
 const WELCOME_MESSAGES = [
@@ -295,10 +299,6 @@ async function searchPropertiesForQuery(query: string) {
   return { total: matches.length, properties: matches.slice(0, 3) };
 }
 
-function explicitlyRequestsPropertyCards(query: string) {
-  return /\b(show|display|view|see)\b.*\b(properties|property|listings?|cards?|photos?|images?|details?)\b|\b(cards?|photos?|images?)\b/i.test(query);
-}
-
 function summarizePropertyMatches(total: number, properties: Property[]) {
   const lines = properties.map((property) => {
     const details = [
@@ -318,6 +318,65 @@ function summarizePropertyMatches(total: number, properties: Property[]) {
 
 function isPositivePropertyCardReply(message: string) {
   return /^(?:yes|yeah|yep|sure|okay|ok|please do|show me|i(?:'d| would) like to(?: see them)?)(?:[.! ,]|$)/i.test(message.trim());
+}
+
+function explicitlyRequestsPropertyCards(query: string) {
+  return /\b(show|display|view|see)\b.*\b(properties|property|listings?|cards?|photos?|images?|details?)\b|\b(cards?|photos?|images?)\b/i.test(query);
+}
+
+function isPropertyAgentQuestion(message: string) {
+  if (/\b(find|list|show|recommend|search)\b.{0,30}\bagents\b/i.test(message)) return false;
+  return /\bwho\b.{0,35}\b(agent|realtor|broker|representative)\b.{0,55}\b(property|listing|house|home|apartment|flat|land|plot)\b|\b(agent|realtor|broker|representative)\b.{0,35}\b(for|of|assigned to)\b.{0,45}\b(property|listing|house|home|apartment|flat|land|plot)\b/i.test(message);
+}
+
+function isAgentDirectoryQuestion(message: string) {
+  return !isPropertyAgentQuestion(message) &&
+    (/\b(agents|scouts)\b/i.test(message) ||
+      /\b(find|show|list|recommend|need|looking for|do you have)\b.{0,40}\bagent\b/i.test(message));
+}
+
+function searchAgentsForQuery(query: string, agents: Agent[]) {
+  const ignoredWords = new Set([
+    "agents", "agent", "scouts", "scout", "realtor", "realtors", "find", "show", "list", "recommend", "search", "available", "me", "the", "in", "near", "for", "of", "and", "who", "is", "are", "please", "with", "looking", "do", "you", "have", "need", "can", "i", "a", "an", "to", "my", "area", "areas", "that", "specializes", "specialist", "experienced", "experience", "property", "properties", "listing", "listings", "house", "houses", "home", "homes", "apartment", "apartments", "flat", "flats", "land", "plot", "plots", "real", "estate", "bedroom", "bedrooms", "bathroom", "bathrooms",
+  ]);
+  const terms = query.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((term) => term.length > 2 && !ignoredWords.has(term));
+
+  return agents
+    .map((agent) => {
+      const searchable = [
+        agent.name,
+        agent.agentType,
+        agent.specialization,
+        agent.address,
+        agent.about,
+        ...agent.coverageAreas.flatMap((area) => [area.region, area.district_name, area.location_name]),
+      ].join(" ").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      const matchedTerms = terms.filter((term) => searchable.includes(term));
+      return { agent, matchedTerms };
+    })
+    .filter(({ matchedTerms }) => terms.length === 0 || matchedTerms.length === terms.length)
+    .slice(0, 5)
+    .map(({ agent }) => agent);
+}
+
+function getAgentSummaryLines(property: Property | undefined, agent: Agent) {
+  const role = agent.agentType?.trim().toLowerCase() === "registered"
+    ? "Real Estate Agent"
+    : "Scout";
+  return [
+    `Agent: ${agent.name}`,
+    property ? `• Property: ${property.type} in ${property.location}` : "",
+    `• Role: ${role}`,
+    agent.specialization ? `• Specialty: ${agent.specialization}` : "",
+    agent.coverageAreas.length
+      ? `• Area: ${agent.coverageAreas.map((area) => [area.location_name, area.district_name, area.region].filter(Boolean).join(", ")).join("; ")}`
+      : "",
+    agent.phone || agent.email
+      ? `• Contact: ${[agent.phone, agent.email].filter(Boolean).join(" · ")}`
+      : "",
+  ].filter(Boolean);
 }
 
 export const ChatWidget: React.FC = () => {
@@ -564,12 +623,13 @@ export const ChatWidget: React.FC = () => {
   const typeMessage = async (
     text: string,
     propertyResults?: Property[],
+    agentResults?: { property?: Property; agent: Agent }[],
   ) => {
     setShowTypingIndicator(false);
 
     setMessages((prev) => [
       ...prev,
-      { role: "bot", text: "", propertyResults },
+      { role: "bot", text: "", propertyResults, agentResults },
     ]);
 
     for (let i = 0; i < text.length; i++) {
@@ -580,6 +640,7 @@ export const ChatWidget: React.FC = () => {
           role: "bot",
           text: text.slice(0, i + 1),
           propertyResults,
+          agentResults: i === text.length - 1 ? agentResults : undefined,
         };
 
         return updated;
@@ -672,6 +733,22 @@ export const ChatWidget: React.FC = () => {
       }
       if (pendingChatProperties) setPendingChatProperties(null);
 
+      if (isAgentDirectoryQuestion(text)) {
+        const agents = searchAgentsForQuery(text, await fetchAgents());
+        if (agents.length === 0) {
+          await typeMessage("I couldn't find agents matching those details in the current agent directory. Try another location or specialty.");
+        } else {
+          const agentResults = agents.map((agent) => ({ agent }));
+          await typeMessage(
+            "Here are the matching agents I found (up to 5 shown):",
+            undefined,
+            agentResults,
+          );
+        }
+        if (promptForSignInAfterReply) await showGuestLimitNotice();
+        return;
+      }
+
       const apiKey = process.env.EXPO_PUBLIC_GOOGLE_API_KEY;
 
       if (!apiKey) {
@@ -684,6 +761,19 @@ export const ChatWidget: React.FC = () => {
       if (propertySearch) {
         if (propertySearch.total === 0) {
           await typeMessage("I couldn't find a current listing matching those details. Try a broader location, budget, or property type.");
+        } else if (isPropertyAgentQuestion(text)) {
+          const agentResults = propertySearch.properties.flatMap((property) =>
+            property.agent ? [{ property, agent: property.agent }] : [],
+          );
+          if (agentResults.length === 0) {
+            await typeMessage("I found matching listings, but their assigned agent details aren't available in the current property information.");
+          } else {
+            await typeMessage(
+              `Here is the assigned agent information for the matching propert${agentResults.length === 1 ? "y" : "ies"}:`,
+              undefined,
+              agentResults,
+            );
+          }
         } else if (explicitlyRequestsPropertyCards(text)) {
           await typeMessage(
             `I found ${propertySearch.total} matching listing${propertySearch.total === 1 ? "" : "s"}. Here ${propertySearch.total === 1 ? "is" : "are"} the available propert${propertySearch.total === 1 ? "y" : "ies"}:`,
@@ -945,6 +1035,36 @@ export const ChatWidget: React.FC = () => {
                       </Text>
                     </Pressable>
                   </View>
+                </View>
+              ))}
+
+              {msg.agentResults?.map(({ property, agent }) => (
+                <View
+                  key={`${property?.id ?? "directory"}-${agent.id}`}
+                  className={`mt-3 rounded-lg border p-3 ${isDark ? "border-neutral-700 bg-neutral-900" : "border-gray-200 bg-gray-50"}`}
+                >
+                  <Text className={`text-sm font-bold ${isDark ? "text-white" : "text-gray-900"}`}>
+                    {agent.name}
+                  </Text>
+                  {getAgentSummaryLines(property, agent).slice(1).map((line) => (
+                    <Text
+                      key={line}
+                      className={`mt-1 text-xs leading-5 ${isDark ? "text-gray-300" : "text-gray-700"}`}
+                    >
+                      {line}
+                    </Text>
+                  ))}
+                  <Pressable
+                    onPress={() => router.push({ pathname: "/(tabs)/agents/[id]", params: { id: agent.id } })}
+                    accessibilityRole="button"
+                    accessibilityLabel={`View full details for ${agent.name}`}
+                    className="mt-3 min-h-10 flex-row items-center justify-center rounded-lg bg-red-600 px-3 py-2 active:bg-red-700"
+                  >
+                    <Text className="text-center text-xs font-semibold text-white">
+                      View full agent details
+                    </Text>
+                    <Ionicons name="arrow-forward" size={15} color="#fff" style={{ marginLeft: 6 }} />
+                  </Pressable>
                 </View>
               ))}
             </View>
