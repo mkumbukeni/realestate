@@ -837,20 +837,21 @@ export default function HomeScreen() {
               )}
 
               {aiSearchResults !== null && aiSearchResults.length > 0 && (
-                <View className="mt-4">
+                <View className="mt-4 flex-row flex-wrap justify-between">
                   {aiSearchResults.slice(0, visibleAiResults).map((property) => (
-                    <PropertyCard
-                      key={property.id}
-                      property={property}
-                      isFullWidth
-                      onPress={handlePropertyPress}
-                    />
+                    <View key={property.id} className="w-[48%]">
+                      <PropertyCard
+                        property={property}
+                        isFullWidth
+                        onPress={handlePropertyPress}
+                      />
+                    </View>
                   ))}
                   {visibleAiResults < aiSearchResults.length && (
                     <Pressable
                       onPress={() => setVisibleAiResults((count) => count + 8)}
                       accessibilityRole="button"
-                      className="items-center rounded-xl border border-red-500 px-4 py-3 active:bg-red-50"
+                      className="mt-1 w-full items-center rounded-xl border border-red-500 px-4 py-3 active:bg-red-50"
                     >
                       <Text className="font-semibold text-red-600">Show more matches</Text>
                     </Pressable>
