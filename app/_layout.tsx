@@ -304,31 +304,12 @@ function GlobalHeader({
         <RotatingLogo />
       </View>
 
-      {/* ======================================================
-          TITLE - SHIFTED LEFT WITH MORE RIGHT SPACING
-          ====================================================== */}
-
-      <View
-        pointerEvents="none"
-        className="
-          absolute
-          left-14
-          right-36
-          top-0
-          h-full
-          items-center
-          justify-center
-        "
-      >
+      {/* The title takes the space left over by the fixed action buttons. */}
+      <View pointerEvents="none" className="mx-2 min-w-0 flex-1 items-center justify-center">
         <Text
           numberOfLines={1}
-          adjustsFontSizeToFit
-          className="
-            text-center
-            text-xl
-            font-bold
-            text-red-500
-          "
+          ellipsizeMode="tail"
+          className="w-full text-center text-xl font-bold text-red-500"
         >
           Real Estate Africa
         </Text>
@@ -338,7 +319,7 @@ function GlobalHeader({
           RIGHT - THEME + AUTH + THREE DOTS
           ====================================================== */}
 
-      <View className="ml-auto flex-row items-center justify-end gap-5">
+      <View className="flex-row items-center justify-end gap-1">
         <ThemeToggleButton />
 
         <GlobalAuthButton

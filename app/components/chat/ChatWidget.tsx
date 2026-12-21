@@ -45,14 +45,14 @@ interface ChatMessage {
 }
 
 const WELCOME_MESSAGES = [
-  "Hello! How can I assist you with your Imorrcs Real Estate questions today? 🙂",
+  "Hello! How can I assist you with your Real Estate Africa questions today? 🙂",
   "Hi there! Do you have any questions about our services or real estate processes? 😊",
   "Welcome! I'm here to provide information and guidance. What would you like to know?",
   "Hey! Need help understanding anything about buying, selling, or renting? Feel free to ask!",
-  "Greetings! How can I make your Imorrcs experience easier today?",
-  "Hi! Ask me anything about Imorrcs Real Estate and I'll do my best to help.",
+  "Greetings! How can I make your Real Estate Africa experience easier today?",
+  "Hi! Ask me anything about Real Estate Africa and I'll do my best to help.",
   "Hello! Let me know if you need clarification on any real estate topics. 🙂",
-  "Welcome to Imorrcs! How can I assist you with information today?",
+  "Welcome to Real Estate Africa! How can I assist you with information today?",
   "Hi there! Have any questions about properties, processes, or services? 😊",
   "Hello! I'm here to answer your questions and guide you through real estate topics. 🙂",
 ];
@@ -66,7 +66,7 @@ function getWelcomeMessage(firstName: string) {
   if (!firstName) return welcome;
 
   const message = welcome.replace(
-    /^(?:Hello|Hi there|Hi|Welcome(?: to Imorrcs)?|Hey|Greetings)[!,]?\s*/i,
+    /^(?:Hello|Hi there|Hi|Welcome(?: to Real Estate Africa)?|Hey|Greetings)[!,]?\s*/i,
     "",
   );
 
@@ -295,6 +295,31 @@ async function searchPropertiesForQuery(query: string) {
   return { total: matches.length, properties: matches.slice(0, 3) };
 }
 
+function explicitlyRequestsPropertyCards(query: string) {
+  return /\b(show|display|view|see)\b.*\b(properties|property|listings?|cards?|photos?|images?|details?)\b|\b(cards?|photos?|images?)\b/i.test(query);
+}
+
+function summarizePropertyMatches(total: number, properties: Property[]) {
+  const lines = properties.map((property) => {
+    const details = [
+      property.beds > 0 ? `🛏 ${property.beds} bed` : "",
+      property.baths > 0 ? `🛁 ${property.baths} bath` : "",
+    ].filter(Boolean).join(" · ");
+    return [
+      `🏠 ${property.type}${property.category ? ` (${property.category})` : ""}`,
+      `📍 ${property.location}`,
+      `💰 ${property.price || "Price not listed"}`,
+      details ? `   ${details}` : "",
+    ].filter(Boolean).join("\n");
+  });
+  const countLine = `I found ${total} matching propert${total === 1 ? "y" : "ies"}${properties.length < total ? ` and summarized the first ${properties.length}` : ""}.`;
+  return `${countLine}${lines.length ? `\n\n${lines.join("\n\n")}` : ""}\n\nWould you like to see these properties in cards?`;
+}
+
+function isPositivePropertyCardReply(message: string) {
+  return /^(?:yes|yeah|yep|sure|okay|ok|please do|show me|i(?:'d| would) like to(?: see them)?)(?:[.! ,]|$)/i.test(message.trim());
+}
+
 export const ChatWidget: React.FC = () => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -307,6 +332,7 @@ export const ChatWidget: React.FC = () => {
   const [loginVisible, setLoginVisible] = useState(false);
   const [registerVisible, setRegisterVisible] = useState(false);
   const [pendingProperty, setPendingProperty] = useState<Property | null>(null);
+  const [pendingChatProperties, setPendingChatProperties] = useState<Property[] | null>(null);
   const [guestMessageCount, setGuestMessageCount] = useState(0);
   const [guestUsageReady, setGuestUsageReady] = useState(false);
 
@@ -328,6 +354,13 @@ export const ChatWidget: React.FC = () => {
     guestUsageReady &&
     !isLoggedIn &&
     guestMessageCount >= GUEST_AI_DAILY_MESSAGE_LIMIT;
+  const guestLimitNoticeDisplayed =
+    guestLimitReached &&
+    !loading &&
+    messages.some(
+      (message) =>
+        message.role === "bot" && message.text === GUEST_LIMIT_WELCOME,
+    );
 
   const firstNameValue =
     typeof user?.firstName === "string" ? user.firstName.trim() : "";
@@ -381,7 +414,6 @@ export const ChatWidget: React.FC = () => {
               ? previousMessages
               : [...previousMessages, { role: "bot", text: GUEST_LIMIT_WELCOME }],
           );
-          setAuthRequiredVisible(true);
         } else if (
           count < GUEST_AI_DAILY_MESSAGE_LIMIT &&
           previousCount >= GUEST_AI_DAILY_MESSAGE_LIMIT &&
@@ -418,6 +450,10 @@ export const ChatWidget: React.FC = () => {
 
     return () => clearTimeout(timeout);
   }, [guestUsageReady, guestMessageCount, pendingProperty]);
+
+  useEffect(() => {
+    if (guestLimitNoticeDisplayed) setAuthRequiredVisible(true);
+  }, [guestLimitNoticeDisplayed]);
 
   useEffect(() => {
     let cancelled = false;
@@ -460,6 +496,7 @@ export const ChatWidget: React.FC = () => {
           : "Your chat session expired after an hour of inactivity. Your conversation has been cleared. What can I help you with?",
       },
     ]);
+    setPendingChatProperties(null);
     setInput("");
     setInputHeight(MIN_INPUT_HEIGHT);
     setShowTypingIndicator(false);
@@ -566,7 +603,6 @@ export const ChatWidget: React.FC = () => {
     } else {
       setLoading(false);
     }
-    setAuthRequiredVisible(true);
   };
 
   // Start a new chat
@@ -576,6 +612,7 @@ export const ChatWidget: React.FC = () => {
     activeRequestId.current += 1;
     markChatActivity();
     setMessages([]);
+    setPendingChatProperties(null);
     setInput("");
     setShowTypingIndicator(false);
     setLoading(true);
@@ -585,7 +622,6 @@ export const ChatWidget: React.FC = () => {
       : getWelcomeMessage(firstName);
 
     await typeMessage(welcome);
-    if (guestLimitReached) setAuthRequiredVisible(true);
   };
 
   // Send message to Gemini
@@ -628,6 +664,14 @@ export const ChatWidget: React.FC = () => {
     setLoading(true);
 
     try {
+      if (pendingChatProperties && isPositivePropertyCardReply(text)) {
+        setPendingChatProperties(null);
+        await typeMessage("Here are the properties I found:", pendingChatProperties);
+        if (promptForSignInAfterReply) await showGuestLimitNotice();
+        return;
+      }
+      if (pendingChatProperties) setPendingChatProperties(null);
+
       const apiKey = process.env.EXPO_PUBLIC_GOOGLE_API_KEY;
 
       if (!apiKey) {
@@ -638,10 +682,17 @@ export const ChatWidget: React.FC = () => {
       if (requestId !== activeRequestId.current) return;
 
       if (propertySearch) {
-        const reply = propertySearch.total
-          ? `I found ${propertySearch.total} matching listing${propertySearch.total === 1 ? "" : "s"} in the current property feed. Here ${propertySearch.total === 1 ? "is" : "are"} ${propertySearch.properties.length} summar${propertySearch.properties.length === 1 ? "y" : "ies"}. Sign in to view full property details.`
-          : "I couldn't find a current listing matching those details. Try a broader location, budget, or property type.";
-        await typeMessage(reply, propertySearch.properties);
+        if (propertySearch.total === 0) {
+          await typeMessage("I couldn't find a current listing matching those details. Try a broader location, budget, or property type.");
+        } else if (explicitlyRequestsPropertyCards(text)) {
+          await typeMessage(
+            `I found ${propertySearch.total} matching listing${propertySearch.total === 1 ? "" : "s"}. Here ${propertySearch.total === 1 ? "is" : "are"} the available propert${propertySearch.total === 1 ? "y" : "ies"}:`,
+            propertySearch.properties,
+          );
+        } else {
+          setPendingChatProperties(propertySearch.properties);
+          await typeMessage(summarizePropertyMatches(propertySearch.total, propertySearch.properties));
+        }
         if (promptForSignInAfterReply) await showGuestLimitNotice();
         return;
       }
@@ -713,7 +764,6 @@ export const ChatWidget: React.FC = () => {
 
       if (!cancelled) {
         setLoading(false);
-        if (guestLimitReached) setAuthRequiredVisible(true);
       }
     };
 
@@ -926,12 +976,14 @@ export const ChatWidget: React.FC = () => {
             <Text className={`mr-3 flex-1 text-sm ${isDark ? "text-gray-300" : "text-gray-700"}`}>
               You’ve used today’s 3 guest AI requests across Chat and Home Search.
             </Text>
-            <Pressable
-              onPress={() => setAuthRequiredVisible(true)}
-              className="rounded-lg bg-red-600 px-4 py-3"
-            >
-              <Text className="text-sm font-semibold text-white">Sign in / Register</Text>
-            </Pressable>
+            {guestLimitNoticeDisplayed && (
+              <Pressable
+                onPress={() => setAuthRequiredVisible(true)}
+                className="rounded-lg bg-red-600 px-4 py-3"
+              >
+                <Text className="text-sm font-semibold text-white">Sign in / Register</Text>
+              </Pressable>
+            )}
           </View>
         ) : (
           <>
@@ -942,7 +994,7 @@ export const ChatWidget: React.FC = () => {
               : "bg-white text-black border-gray-300"
           }`}
           style={{ height: inputHeight, maxHeight: MAX_INPUT_HEIGHT }}
-          placeholder="Ask about Imorrcs services..."
+          placeholder="Ask about Real Estate Africa services..."
           placeholderTextColor="#9ca3af"
           value={input}
           onChangeText={(value) => {

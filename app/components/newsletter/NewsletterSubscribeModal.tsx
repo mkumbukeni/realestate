@@ -5,6 +5,7 @@ import {
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   Text,
   TextInput,
   View,
@@ -192,8 +193,14 @@ export default function NewsletterSubscribeModal({
           <KeyboardAvoidingView
             behavior={Platform.OS === "ios" ? "padding" : "height"}
             className="w-full"
+            style={{ flexShrink: 1, maxHeight: "100%" }}
             keyboardVerticalOffset={Platform.OS === "ios" ? 12 : 0}
           >
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ flexGrow: 1, justifyContent: "flex-end" }}
+              bounces={false}
+            >
             <View className={`${panelClass} min-h-[360px] w-full`}>
               <View className="items-center pb-2 pt-3">
                 <View
@@ -301,6 +308,7 @@ export default function NewsletterSubscribeModal({
                 </Text>
               </View>
             </View>
+            </ScrollView>
           </KeyboardAvoidingView>
           {toast && visible && (
             <View

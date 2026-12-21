@@ -102,6 +102,7 @@ export default function HomeScreen() {
   const [aiSearchStatus, setAiSearchStatus] = useState("");
   const [aiSearchSummary, setAiSearchSummary] = useState("");
   const [aiSearchResults, setAiSearchResults] = useState<Property[] | null>(null);
+  const [aiSearchPreviewResults, setAiSearchPreviewResults] = useState<Property[]>([]);
   const [aiSearchAuthPrompt, setAiSearchAuthPrompt] = useState(false);
   const [visibleAiResults, setVisibleAiResults] = useState(8);
   const aiSearchRequestId = useRef(0);
@@ -155,8 +156,9 @@ export default function HomeScreen() {
     }
 
     setAiSearchResults(null);
+    setAiSearchPreviewResults(homeSearchProperties);
     setAiSearchSummary("");
-    setAiSearchStatus("AI is understanding your request…");
+    setAiSearchStatus("Reading your request. Here are current listings while AI prepares your search…");
 
     try {
       const interpretation = await interpretPropertySearch(query);
@@ -164,6 +166,7 @@ export default function HomeScreen() {
 
       if (interpretation.intent === "not_search") {
         setAiSearchResults(null);
+        setAiSearchPreviewResults([]);
         setAiSearchSummary("");
         setAiSearchStatus("Please describe the property you want to find, including location, sale or rent, rooms, or budget.");
         return;
@@ -196,6 +199,7 @@ export default function HomeScreen() {
 
       if (!hasNonNumericCriteria) {
         setAiSearchResults(numericMatches);
+        setAiSearchPreviewResults([]);
         setVisibleAiResults(8);
         setAiSearchStatus(
           numericMatches.length
@@ -211,8 +215,9 @@ export default function HomeScreen() {
         criteria,
       );
       setAiSearchStatus(
-        `AI is reviewing ${candidates.length} relevant listings from ${homeSearchProperties.length} loaded properties…`,
+        `Showing ${Math.min(candidates.length, 8)} of ${candidates.length} listings while AI checks them against your request…`,
       );
+      setAiSearchPreviewResults(candidates);
       const matchingIds = await findMatchingPropertyIds(query, candidates);
       if (requestId !== aiSearchRequestId.current) return;
 
@@ -235,6 +240,7 @@ export default function HomeScreen() {
         );
       });
       setAiSearchResults(matches);
+      setAiSearchPreviewResults([]);
       setVisibleAiResults(8);
       setAiSearchStatus(
         matches.length
@@ -243,6 +249,7 @@ export default function HomeScreen() {
       );
     } catch (error) {
       if (requestId === aiSearchRequestId.current) {
+        setAiSearchPreviewResults([]);
         setAiSearchStatus(
           error instanceof Error
             ? error.message
@@ -271,6 +278,7 @@ export default function HomeScreen() {
       setAiSearchStatus("");
       setAiSearchSummary("");
       setAiSearchResults(null);
+      setAiSearchPreviewResults([]);
       setVisibleAiResults(8);
       return;
     }
@@ -712,23 +720,6 @@ export default function HomeScreen() {
         <MotivationalMessage />
 
         {/* AI PROPERTY SEARCH */}
-        {aiSearchLoading ? (
-          <View
-            accessibilityRole="summary"
-            className={
-              isDark
-                ? "mb-8 rounded-2xl border border-[#292929] bg-[#171717] p-4"
-                : "mb-8 rounded-2xl border border-gray-200 bg-white p-4"
-            }
-          >
-            <View className="flex-row items-center">
-              <ActivityIndicator size="small" color="#ef4444" />
-              <Text className={isDark ? "ml-3 flex-1 text-sm leading-5 text-gray-300" : "ml-3 flex-1 text-sm leading-5 text-gray-700"}>
-                {aiSearchStatus}
-              </Text>
-            </View>
-          </View>
-        ) : (
         <View
           className={
             isDark
@@ -773,6 +764,7 @@ export default function HomeScreen() {
                     onChangeText={(text) => {
                       setAiSearchText(text);
                       setAiSearchResults(null);
+                      setAiSearchPreviewResults([]);
                       setAiSearchSummary("");
                       setAiSearchStatus("");
                     }}
@@ -796,8 +788,9 @@ export default function HomeScreen() {
               )}
 
               {!!aiSearchStatus && (
-                <View className="mt-3 flex-row items-center">
-                  <Text className={isDark ? "text-sm text-gray-300" : "text-sm text-gray-700"}>
+                <View accessibilityRole={aiSearchLoading ? "summary" : undefined} className="mt-3 flex-row items-center">
+                  {aiSearchLoading && <ActivityIndicator size="small" color="#ef4444" />}
+                  <Text className={`${aiSearchLoading ? "ml-2 flex-1 " : ""}${isDark ? "text-sm text-gray-300" : "text-sm text-gray-700"}`}>
                     {aiSearchStatus}
                   </Text>
                 </View>
@@ -806,11 +799,28 @@ export default function HomeScreen() {
                 <Text className="mt-1 text-xs text-gray-500">{aiSearchSummary}</Text>
               )}
 
+              {aiSearchLoading && aiSearchPreviewResults.length > 0 && (
+                <View className="mt-4">
+                  <Text className={isDark ? "mb-2 text-sm font-semibold text-gray-300" : "mb-2 text-sm font-semibold text-gray-700"}>
+                    {aiSearchStatus.startsWith("Reading your request") ? "Current listings" : "Listings being checked"}
+                  </Text>
+                  {aiSearchPreviewResults.slice(0, 8).map((property) => (
+                    <PropertyCard
+                      key={property.id}
+                      property={property}
+                      isFullWidth
+                      onPress={handlePropertyPress}
+                    />
+                  ))}
+                </View>
+              )}
+
               {!aiSearchLoading && (aiSearchText.length > 0 || aiSearchResults !== null) && (
                 <Pressable
                   onPress={() => {
                     setAiSearchText("");
                     setAiSearchResults(null);
+                    setAiSearchPreviewResults([]);
                     setAiSearchSummary("");
                     setAiSearchStatus("");
                     setVisibleAiResults(8);
@@ -850,7 +860,6 @@ export default function HomeScreen() {
             </View>
           )}
         </View>
-        )}
 
         {!(aiSearchResults && aiSearchResults.length > 0) && (
           <>

@@ -4,10 +4,10 @@
  * Property listings, prices, and availability change and are not included.
  */
 const REAL_ESTATE_AFRICA_KNOWLEDGE = `
-REAL ESTATE AFRICA / iMORRCS REAL ESTATE — REFERENCE
+REAL ESTATE AFRICA — REFERENCE
 
 ASSISTANT SCOPE — MUST FOLLOW
-You are the in-app assistant for Real Estate Africa / iMORRCS Real Estate.
+You are the in-app assistant for Real Estate Africa.
 Answer only questions about this company, its app and services, or real estate
 in African countries. This includes buying, selling, renting, property
 management, property markets, listings, agents, and related property journeys.
@@ -26,7 +26,7 @@ cannot be answered from this reference or the recent chat context, say what is
 unknown rather than guessing.
 
 ABOUT THE COMPANY
-iMORRCS Real Estate is presented in this app as a real estate company helping
+Real Estate Africa is presented in this app as a real estate company helping
 people find homes and property investment opportunities. Its stated mission is
 to simplify buying and renting through trust, transparency, and technology,
 and to provide quality customer service. Its stated vision is to become a
@@ -169,7 +169,7 @@ surveyor, tax professional, or licensed property professional for decisions
 that depend on local law or a specific property.
 
 CONTACT DETAILS SHOWN IN THE APP
-iMORRCS Real Estate
+Real Estate Africa
 P.O. Box 990, Blantyre, Malawi
 Phone: +265 990 101 303 or +265 880 101 303
 Email: imorrcsafrica@gmail.com
